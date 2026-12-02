@@ -274,7 +274,7 @@ export function useUpdateSource() {
           config.mirrors.map(async (m): Promise<MirrorProbeResult> => {
             const started = performance.now();
             try {
-              await fetch(`${m.url}/https://github.com/keeyangyy/DeepSeek-Reasonix/releases/download/wails-latest/versions.json`, {
+              await fetch(`${m.url}/https://github.com/keeyangyy/reasonix-wails/releases/download/wails-latest/versions.json`, {
                 method: "HEAD",
                 signal: AbortSignal.timeout(10_000),
               });

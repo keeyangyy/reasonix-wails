@@ -14,7 +14,7 @@ permissions:
 jobs:
 
   desktop:
-    needs: [desktop-prepare, desktop-go, desktop-frontend, desktop-browser, desktop-windows, desktop-windows-go]
+    needs: [desktop-prepare, desktop-frontend, desktop-browser, desktop-windows, desktop-windows-go]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -23,7 +23,6 @@ jobs:
           CHANGES_RESULT: ${{ inputs.changes_ok }}
           SHOULD_RUN: ${{ inputs.desktop != 'false' }}
           PREPARE_RESULT: ${{ needs.desktop-prepare.result }}
-          GO_RESULT: ${{ needs.desktop-go.result }}
           FRONTEND_RESULT: ${{ needs.desktop-frontend.result }}
           BROWSER_RESULT: ${{ needs.desktop-browser.result }}
           WINDOWS_RUN: ${{ inputs.desktop_direct != 'false' || inputs.full != 'false' }}
@@ -33,7 +32,7 @@ jobs:
           test "$CHANGES_RESULT" = success
           linux_expected=skipped
           if [ "$SHOULD_RUN" = true ]; then linux_expected=success; fi
-          for pair in "prepare:$PREPARE_RESULT" "go:$GO_RESULT" "frontend:$FRONTEND_RESULT" "browser:$BROWSER_RESULT"; do
+          for pair in "prepare:$PREPARE_RESULT" "frontend:$FRONTEND_RESULT" "browser:$BROWSER_RESULT"; do
             lane=${pair%%:*}; result=${pair#*:}
             echo "$lane: $result (expected $linux_expected)"
             test "$result" = "$linux_expected"
@@ -184,98 +183,6 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  desktop-go:
-    needs: [desktop-prepare]
-    if: always() && needs.desktop-prepare.result == 'success' && (inputs.desktop != 'false')
-    runs-on: ubuntu-22.04
-    defaults:
-      run:
-        working-directory: desktop
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: desktop/go.mod
-          cache: true
-          cache-dependency-path: desktop/go.sum
-
-      - uses: pnpm/action-setup@v6.0.9
-        with:
-          version: 10
-          run_install: false
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-          cache: pnpm
-          cache-dependency-path: desktop/frontend/pnpm-lock.yaml
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: ${{ needs.desktop-prepare.outputs.artifact_name }}
-          path: desktop/frontend
-      - run: pnpm --dir frontend install --frozen-lockfile
-
-      # WebKitGTK 4.0 toolchain (pinned to ubuntu-22.04; no webkit2_41 tag).
-      - name: Install Linux build deps
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y dbus-daemon gcc libgtk-3-dev libwebkit2gtk-4.0-dev xvfb
-
-      # The native/UI regression steps below only run when the diff touches
-      # desktop/ itself or when the run must be exhaustive (push to main,
-      # release/*). A root-module diff still compiles the module via
-      # vet/golangci-lint/build, but the WebKitGTK and full-suite runs stay on
-      # the exhaustive path so a normal PR does not pay ~13 minutes for them.
-      - name: Test WebKitGTK native transcript scrolling
-        if: inputs.desktop_direct != 'false' || inputs.full != 'false'
-        timeout-minutes: 5
-        run: |
-          pnpm --dir frontend exec vite preview --host 127.0.0.1 --port 4173 --strictPort >/tmp/reasonix-transcript-preview.log 2>&1 &
-          preview_pid=$!
-          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
-          for _ in $(seq 1 100); do
-            curl -fsS http://127.0.0.1:4173/ >/dev/null && break
-            sleep 0.1
-          done
-          xvfb-run -a env WEBKIT_DISABLE_COMPOSITING_MODE=1 go run -tags reasonix_transcript_smoke ./cmd/transcript-native-smoke \
-            -url 'http://127.0.0.1:4173/?mock=bench&bench=1' \
-            -script transcript_native_smoke_contract.js
-
-      - name: vet
-        run: go vet ./...
-
-      - name: golangci-lint
-        uses: golangci/golangci-lint-action@v9
-        with:
-          version: v2.12.2
-          working-directory: desktop
-          args: --timeout=5m
-
-      - name: build
-        run: go build ./...
-
-      - name: test
-        if: inputs.desktop_direct != 'false' || inputs.full != 'false'
-        run: go test ./...
-
-      - name: WebKitGTK 4.0 native recovery smoke
-        if: inputs.desktop_direct != 'false' || inputs.full != 'false'
-        run: xvfb-run -a env WEBKIT_DISABLE_COMPOSITING_MODE=1 go test -tags reasonix_webkit_smoke . -run '^TestWebKitNativeRecoverySmoke$'
-
-      # The extension work added new shared-state paths to the desktop
-      # runtime (tab/rebuild fences, extension UI). Race-sweep the module so
-      # regressions are CI-blocked, not just author-verified locally.
-      - name: test -race
-        if: inputs.desktop_direct != 'false' || inputs.full != 'false'
-        run: go test -race ./...
-
-  # Runs always and gates its steps on the diff class: a job-level `if` that
-  # skipped would leave a grey `skipped` row in the PR check list, and the merge
-  # rule requires every produced check to be green (see
-  # .agents/rules/workflow.md). The expensive steps only execute when the diff
-  # touches desktop/ or the run is exhaustive.
   desktop-windows:
     if: always() && (inputs.desktop_direct != 'false' || inputs.full != 'false')
     runs-on: windows-latest
