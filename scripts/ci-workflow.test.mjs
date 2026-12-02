@@ -25,7 +25,7 @@ const desktopWorkflow = workflow("check-desktop");
 
 test("required desktop aggregate rejects every failed, cancelled or unexpectedly skipped child", () => {
   const script = shellStep(job(desktopWorkflow, "desktop"), "Verify desktop validation jobs");
-  const base = { CHANGES_RESULT: "success", SHOULD_RUN: "true", WINDOWS_RUN: "true", PREPARE_RESULT: "success", GO_RESULT: "success", FRONTEND_RESULT: "success", BROWSER_RESULT: "success", WINDOWS_RESULT: "success", WINDOWS_GO_RESULT: "success" };
+  const base = { CHANGES_RESULT: "success", SHOULD_RUN: "true", WINDOWS_RUN: "true", PREPARE_RESULT: "success", FRONTEND_RESULT: "success", BROWSER_RESULT: "success", WINDOWS_RESULT: "success", WINDOWS_GO_RESULT: "success" };
   const run = env => spawnSync("bash", ["-e", "-c", script], { env: { ...process.env, ...env } }).status;
   // Exhaustive run: every lane must succeed.
   assert.equal(run(base), 0);
@@ -35,7 +35,7 @@ test("required desktop aggregate rejects every failed, cancelled or unexpectedly
   // Docs/workflow-only diff: nothing is scheduled at all.
   assert.equal(run({ ...base, SHOULD_RUN: "false", WINDOWS_RUN: "false", PREPARE_RESULT: "skipped", GO_RESULT: "skipped", FRONTEND_RESULT: "skipped", BROWSER_RESULT: "skipped", WINDOWS_RESULT: "skipped", WINDOWS_GO_RESULT: "skipped" }), 0);
   // A scheduled lane that did not run (or failed) fails the aggregate.
-  for (const key of ["PREPARE_RESULT", "GO_RESULT", "FRONTEND_RESULT", "BROWSER_RESULT", "WINDOWS_RESULT", "WINDOWS_GO_RESULT", "CHANGES_RESULT"]) {
+  for (const key of ["PREPARE_RESULT", "FRONTEND_RESULT", "BROWSER_RESULT", "WINDOWS_RESULT", "WINDOWS_GO_RESULT", "CHANGES_RESULT"]) {
     for (const value of ["failure", "cancelled", "skipped", ""]) {
       assert.notEqual(run({ ...base, [key]: value }), 0, `${key}=${value}`);
     }
@@ -49,7 +49,7 @@ test("all Linux consumers use the prepared build and reject a failed preparation
     needs: { "desktop-prepare": { result: "success" } },
   };
   const aggregate = job(desktopWorkflow, "desktop");
-  for (const name of ["desktop-go", "desktop-frontend", "desktop-browser"]) {
+  for (const name of ["desktop-frontend", "desktop-browser"]) {
     const body = job(desktopWorkflow, name);
     assert.ok(aggregate.includes(name));
     assert.ok(body.includes("needs: [desktop-prepare]"));
