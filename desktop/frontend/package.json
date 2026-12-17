@@ -88,7 +88,7 @@
     "hast-util-from-html-isomorphic": "^2.0.0",
     "jsdom": "^30.0.1",
     "mdast-util-math": "^3.0.0",
-    "playwright": "^1.62.1",
+    "playwright": "^1.66.0",
     "terser": "^5.49.2",
     "tsx": "^4.23.8",
     "typescript": "^6.0.3",
