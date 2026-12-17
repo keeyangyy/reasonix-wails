@@ -12,7 +12,7 @@ toolchain go1.26.11
 require reasonix v0.0.0
 
 require (
-	aead.dev/minisign v0.3.0
+	aead.dev/minisign v0.4.0
 	fyne.io/systray v1.12.3-0.20260814134402-f60f01be81c6
 	github.com/BurntSushi/toml v1.6.0
 	github.com/UserExistsError/conpty v0.1.4
