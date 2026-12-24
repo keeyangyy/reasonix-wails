@@ -133,7 +133,7 @@ func TestStripIndexLinesKeepsProse(t *testing.T) {
 	if got != prose {
 		t.Fatalf("stripIndexLines mangled prose:\n%s", got)
 	}
-	digest := "## Goal\nwork\n- #7 you  \"quoted opening\"\n- #7 bash  git push"
+	digest := "## Goal\nwork\n- #7 you  \"quoted opening\"\n- #7 assistant  \"quoted reply\"\n- #7 bash  git push"
 	got = stripIndexLines(digest)
 	if strings.Contains(got, "#7") {
 		t.Fatalf("index lines not stripped:\n%s", got)
@@ -164,6 +164,41 @@ func TestSplitAndMergeFoldIndex(t *testing.T) {
 	}
 	if strings.Contains(tight, "- #1 you") {
 		t.Fatalf("tight merge kept the old line:\n%q", tight)
+	}
+}
+
+// When the merged budget binds, user turns outrank assistant replies even when
+// the old user line is older than the fresh assistant line.
+func TestMergeFoldIndexKeepsUserTurnsOverAssistantReplies(t *testing.T) {
+	oldUser := "- #1 you  \"" + strings.Repeat("a", 160) + "\""
+	newUser := "- #9 you  \"" + strings.Repeat("b", 160) + "\""
+	newReply := "- #10 assistant  \"" + strings.Repeat("c", 160) + "\""
+	budget := estimateTextTokens(indexSectionHeading) + estimateTextTokens(oldUser) + estimateTextTokens(newUser) + 2
+	merged := mergeFoldIndex(indexSectionHeading+"\n"+oldUser, indexSectionHeading+"\n"+newUser+"\n"+newReply, budget)
+	if !strings.Contains(merged, "- #1 you") || !strings.Contains(merged, "- #9 you") {
+		t.Fatalf("merge dropped a user turn ahead of an assistant reply:\n%s", merged)
+	}
+	if strings.Contains(merged, "- #10 assistant") {
+		t.Fatalf("assistant reply displaced user turns:\n%s", merged)
+	}
+}
+
+// Folds can arrive out of order (after, then before); the merged index still
+// reads in transcript order by its #n addresses, and unnumbered legacy lines
+// keep their original relative order behind them.
+func TestMergeFoldIndexOrdersByTranscriptAddress(t *testing.T) {
+	previous := indexSectionHeading + "\n- legacy_a  \"no address one\"\n- #9 assistant  \"later turn\""
+	fresh := indexSectionHeading + "\n- #1 you  \"earlier turn\"\n- legacy_b  \"no address two\""
+	merged := mergeFoldIndex(previous, fresh, 10_000)
+	early := strings.Index(merged, "- #1 you")
+	late := strings.Index(merged, "- #9 assistant")
+	legacyA := strings.Index(merged, "- legacy_a")
+	legacyB := strings.Index(merged, "- legacy_b")
+	if early < 0 || late < 0 || legacyA < 0 || legacyB < 0 {
+		t.Fatalf("merge dropped a line:\n%s", merged)
+	}
+	if !(early < late && late < legacyA && legacyA < legacyB) {
+		t.Fatalf("merged index is not in transcript order:\n%s", merged)
 	}
 }
 

@@ -174,3 +174,55 @@ func TestFoldIndexStripsHistoricalWorkspaceBlockBeforeJudging(t *testing.T) {
 		t.Fatalf("the steer behind the block was lost instead of opened:\n%s", section)
 	}
 }
+
+// The turn index pairs a user turn with the assistant reply it got, so the
+// model can scan who said what. Tool calls stay out: query search still reaches
+// their input and output.
+func TestFoldIndexListsTurnsWithoutToolCalls(t *testing.T) {
+	section := renderFoldIndexFor([]provider.Message{
+		{Role: provider.RoleUser, Content: "fix the login handler"},
+		{Role: provider.RoleAssistant, Content: "I will inspect the handler now",
+			ToolCalls: []provider.ToolCall{{ID: "c1", Name: "bash", Arguments: `{"command":"git status"}`}}},
+		{Role: provider.RoleTool, ToolCallID: "c1", Name: "bash", Content: "clean"},
+	})
+	if !strings.Contains(section, `#1 assistant  "I will inspect the handler now"`) {
+		t.Fatalf("assistant turn missing from the index:\n%s", section)
+	}
+	if !strings.Contains(section, `#0 you  "fix the login handler"`) {
+		t.Fatalf("user turn missing from the index:\n%s", section)
+	}
+	if strings.Contains(section, "bash") || strings.Contains(section, "git status") {
+		t.Fatalf("a tool call leaked into the turn index:\n%s", section)
+	}
+}
+
+// A reply that only calls tools has no words to quote, so it earns no line.
+func TestFoldIndexSkipsToolCallOnlyAssistantTurn(t *testing.T) {
+	section := renderFoldIndexFor([]provider.Message{
+		{Role: provider.RoleAssistant, ToolCalls: []provider.ToolCall{{ID: "c1", Name: "read_file"}}},
+		{Role: provider.RoleAssistant, Content: "   "},
+		{Role: provider.RoleAssistant, Content: "all done"},
+	})
+	if strings.Contains(section, "read_file") || strings.Contains(section, "#0") || strings.Contains(section, "#1") {
+		t.Fatalf("a wordless assistant message produced an index line:\n%s", section)
+	}
+	if !strings.Contains(section, `#2 assistant  "all done"`) {
+		t.Fatalf("the spoken reply is missing from the index:\n%s", section)
+	}
+}
+
+// An assistant reply the projection keeps verbatim is not indexed, same as a
+// user turn that stayed in the tail.
+func TestFoldIndexSkipsKeptAssistantTurn(t *testing.T) {
+	msgs := []provider.Message{
+		{Role: provider.RoleAssistant, Content: "still visible"},
+		{Role: provider.RoleAssistant, Content: "folded away"},
+	}
+	section := renderFoldIndex(buildFoldIndex(msgs, func(i int) bool { return i == 0 }, func(i int) int { return i }), 4096)
+	if strings.Contains(section, "still visible") {
+		t.Fatalf("a kept assistant turn was indexed:\n%s", section)
+	}
+	if !strings.Contains(section, `#1 assistant  "folded away"`) {
+		t.Fatalf("the folded assistant turn is missing:\n%s", section)
+	}
+}

@@ -1,20 +1,19 @@
 package agent
 
 import (
-	"encoding/json"
+	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
-	"reasonix/internal/evidence"
 	"reasonix/internal/provider"
 )
 
 // A digest carries what the fold changed and what failed; everything else
-// becomes prose or nothing, and the model cannot tell which. An index line
-// says what prose cannot: this happened, and here is where it still is.
+// becomes prose or nothing, and the model cannot tell which. A turn index line
+// says what prose cannot: who spoke, and where that turn still is.
 
 // The heading carries its own legend; a separate explanatory line would be
 // fixed overhead on every digest for the rest of the session.
@@ -25,12 +24,12 @@ const indexSectionHeading = "## Folded work index (#n = transcript position)"
 // list recognises it, so folded sessions keep indexing it as someone's turn.
 const legacyHostNoticePrefix = "[Mid-turn notice from the host runtime"
 
-// foldIndexEntry is one folded item reduced to a line.
+// foldIndexEntry is one folded turn reduced to a line.
 type foldIndexEntry struct {
 	Canonical int    // position in the canonical transcript, or -1 when unknown
-	Kind      string // "you" | tool name
-	Subject   string // path, command, or a user turn's opening words
-	Note      string // "dropped"/"failed" annotation, else ""
+	Kind      string // "you" | "assistant"
+	Subject   string // the turn's opening words
+	Note      string // "summary only" annotation, else ""
 	rank      int    // lower survives the budget first
 }
 
@@ -49,37 +48,23 @@ func (e foldIndexEntry) line() string {
 	return "- " + b.String()
 }
 
-// Ranks order what survives a bounded index. A user turn the budget could not
-// hold comes first: its original is words nobody can re-derive. Failed
-// exploration outranks a plain read — a path already tried is worth more.
+// Ranks order what survives a bounded index: a user turn outranks an assistant
+// reply because its words are the only record of what someone asked for.
+// Legacy tool lines in older summaries rank last and yield first.
 const (
-	rankDroppedUserTurn = iota
-	rankFailedCall
-	rankCommand
-	rankRead
+	rankUserTurn = iota
+	rankAssistantTurn
+	rankLegacyToolLine
 )
 
-// foldIndexToolFailed reports a tool result the transcript itself marks failed:
-// host-recorded execution state first, the historical error prefixes second.
-func foldIndexToolFailed(m provider.Message) bool {
-	if m.ToolExecution != nil && m.ToolExecution.ExitCode != nil && *m.ToolExecution.ExitCode != 0 {
-		return true
-	}
-	return toolResultFailed(m.Content)
-}
-
-// buildFoldIndex reduces the fold region to index lines. keptAt reports region
-// positions the projection still shows verbatim. origin maps a region position
-// to its canonical index, or -1 for a message already folded once.
+// buildFoldIndex reduces the fold region to one line per folded user or
+// assistant turn. Tool calls stay out — recall's query search still reaches
+// their input and output. keptAt reports region positions the projection still
+// shows verbatim. origin maps a region position to its canonical index, or -1
+// for a message already folded once.
 func buildFoldIndex(region []provider.Message, keptAt func(int) bool, origin func(int) int) []foldIndexEntry {
 	var out []foldIndexEntry
-	calls := map[string]provider.ToolCall{}
-	callAt := map[string]int{}
 	for i, m := range region {
-		for _, tc := range m.ToolCalls {
-			calls[tc.ID] = tc
-			callAt[tc.ID] = i
-		}
 		if m.LocalOnly || IsPinnedContextRevision(m) {
 			continue
 		}
@@ -106,33 +91,20 @@ func buildFoldIndex(region []provider.Message, keptAt func(int) bool, origin fun
 			}
 			out = append(out, foldIndexEntry{
 				Canonical: origin(i), Kind: "you", Subject: quotedOpening(typed),
-				Note: "summary only", rank: rankDroppedUserTurn,
+				Note: "summary only", rank: rankUserTurn,
 			})
-		case m.Role == provider.RoleTool:
+		case m.Role == provider.RoleAssistant:
 			if keptAt != nil && keptAt(i) {
 				continue // held verbatim; the projection still shows it
 			}
-			call, ok := calls[m.ToolCallID]
-			if !ok {
-				continue
+			opening := quotedOpening(m.Content)
+			if opening == "" {
+				continue // a tool-call-only reply has no words to index
 			}
-			failed := foldIndexToolFailed(m)
-			// readOnly=false keeps path extraction on for read tools too: an
-			// index line wants the file a read touched, not its body.
-			rec := evidence.ReceiptFromToolCall(call.Name, json.RawMessage(call.Arguments), !failed, false)
-			entry := foldIndexEntry{Canonical: origin(callAt[m.ToolCallID]), Kind: call.Name, rank: rankRead}
-			switch {
-			case rec.Command != "":
-				entry.Subject, entry.rank = firstLine(rec.Command), rankCommand
-			case len(rec.Paths) > 0:
-				entry.Subject = strings.Join(rec.Paths, " ")
-			default:
-				entry.Subject = summarizeToolArgs(call.Arguments)
-			}
-			if failed {
-				entry.Note, entry.rank = "failed", rankFailedCall
-			}
-			out = append(out, entry)
+			out = append(out, foldIndexEntry{
+				Canonical: origin(i), Kind: "assistant", Subject: opening,
+				rank: rankAssistantTurn,
+			})
 		}
 	}
 	return out
@@ -146,7 +118,7 @@ func renderFoldIndex(entries []foldIndexEntry, budgetTokens int) string {
 	}
 	var chosen []int
 	spent := estimateTextTokens(indexSectionHeading)
-	for rank := rankDroppedUserTurn; rank <= rankRead; rank++ {
+	for rank := rankUserTurn; rank <= rankAssistantTurn; rank++ {
 		for i := range entries {
 			if entries[i].rank != rank {
 				continue
@@ -188,8 +160,9 @@ func splitFoldIndex(digest string) (prose, index string) {
 }
 
 // foldIndexLinePattern matches one host-written index line by its full shape:
-// an address, then a kind that is always "you" or a lowercase tool name. The
-// kind anchor is what keeps the pattern off prose that merely cites "#12".
+// an address, then a kind that is always "you" or "assistant". Older summaries
+// also carry bare tool names, so the lowercase kind stays accepted. The kind
+// anchor keeps the pattern off prose that merely cites "#12".
 var foldIndexLinePattern = regexp.MustCompile(`^- #\d+ (?:you|[a-z][a-z0-9_]*)(?:\s|$)`)
 
 // stripIndexLines removes index-shaped lines a model copied into a digest
@@ -235,9 +208,56 @@ func priorFoldIndexFrom(fold []provider.Message) string {
 	return strings.Join(carried, "\n")
 }
 
-// mergeFoldIndex carries the previous index forward ahead of the new lines and
-// trims from the oldest when the budget binds — an entry that has survived more
-// folds is the one whose original is furthest out of reach.
+// foldIndexLineKind reads the kind token out of a rendered index line; older
+// summaries carry tool names there, so anything but "you" and "assistant" is
+// treated as a legacy tool line.
+func foldIndexLineKind(line string) string {
+	fields := strings.Fields(strings.TrimPrefix(line, "- "))
+	if len(fields) == 0 {
+		return ""
+	}
+	if strings.HasPrefix(fields[0], "#") {
+		if len(fields) < 2 {
+			return ""
+		}
+		return fields[1]
+	}
+	return fields[0]
+}
+
+// foldIndexLineRank maps a rendered line to the entry rank renderFoldIndex
+// would have given it, so merging old and new indexes shares one ordering.
+func foldIndexLineRank(line string) int {
+	switch foldIndexLineKind(line) {
+	case "you":
+		return rankUserTurn
+	case "assistant":
+		return rankAssistantTurn
+	default:
+		return rankLegacyToolLine
+	}
+}
+
+// foldIndexLineAddress reads the "#n" address out of a rendered index line, or
+// -1 for a line that carries none.
+func foldIndexLineAddress(line string) int {
+	rest, ok := strings.CutPrefix(line, "- #")
+	if !ok {
+		return -1
+	}
+	digits, _, _ := strings.Cut(rest, " ")
+	n, err := strconv.Atoi(digits)
+	if err != nil {
+		return -1
+	}
+	return n
+}
+
+// mergeFoldIndex carries the previous index forward ahead of the new lines,
+// choosing what fits under the budget by the same role order renderFoldIndex
+// uses: user turns first, assistant replies next, legacy tool lines last.
+// Numbered lines are emitted in transcript order; unnumbered ones follow in
+// their original relative order.
 func mergeFoldIndex(previous, fresh string, budgetTokens int) string {
 	previous, fresh = strings.TrimSpace(previous), strings.TrimSpace(fresh)
 	if previous == "" {
@@ -248,24 +268,48 @@ func mergeFoldIndex(previous, fresh string, budgetTokens int) string {
 		return ""
 	}
 	spent := estimateTextTokens(indexSectionHeading)
-	first := 0
-	for i, line := range slices.Backward(lines) {
-		cost := estimateTextTokens(line)
-		if spent+cost > budgetTokens {
-			first = i + 1
-			break
+	keep := make([]bool, len(lines))
+	for rank := rankUserTurn; rank <= rankLegacyToolLine; rank++ {
+		for i, line := range lines {
+			if foldIndexLineRank(line) != rank {
+				continue
+			}
+			cost := estimateTextTokens(line)
+			if spent+cost > budgetTokens {
+				continue
+			}
+			spent += cost
+			keep[i] = true
 		}
-		spent += cost
 	}
-	if first >= len(lines) {
+	keptLines := make([]string, 0, len(lines))
+	for i, line := range lines {
+		if keep[i] {
+			keptLines = append(keptLines, line)
+		}
+	}
+	if len(keptLines) == 0 {
 		return ""
 	}
+	slices.SortStableFunc(keptLines, func(a, b string) int {
+		na, nb := foldIndexLineAddress(a), foldIndexLineAddress(b)
+		switch {
+		case na >= 0 && nb >= 0:
+			return cmp.Compare(na, nb)
+		case na >= 0:
+			return -1
+		case nb >= 0:
+			return 1
+		default:
+			return 0
+		}
+	})
 	var b strings.Builder
 	b.WriteString(indexSectionHeading + "\n")
-	if first > 0 {
-		fmt.Fprintf(&b, "- (%d older entries dropped; %s)\n", first, droppedIndexHint)
+	if dropped := len(lines) - len(keptLines); dropped > 0 {
+		fmt.Fprintf(&b, "- (%d entries dropped; %s)\n", dropped, droppedIndexHint)
 	}
-	for _, l := range lines[first:] {
+	for _, l := range keptLines {
 		b.WriteString(l + "\n")
 	}
 	return strings.TrimRight(b.String(), "\n")
@@ -284,7 +328,7 @@ func indexBodyLines(section string) []string {
 	return out
 }
 
-// quotedOpening is a user turn reduced to enough words to recognise it.
+// quotedOpening reduces a turn's text to enough words to recognise it.
 func quotedOpening(content string) string {
 	const maxRunes = 60
 	flat := strings.Join(strings.Fields(strings.TrimSpace(content)), " ")
@@ -321,9 +365,9 @@ func (a *Agent) attachFoldIndex(digest, priorIndex string, entries []foldIndexEn
 }
 
 // canonicalOriginFor maps a fold-region position back to its place in the
-// canonical transcript, which is what an index address has to name. Positions
-// inside a previous projection have no canonical address of their own — that
-// content was already folded once — so they answer -1.
+// canonical transcript, which is what an index address has to name. Messages a
+// previous projection kept verbatim are matched back to the canonical message
+// they were copied from; a summary or an ambiguous match still answers -1.
 func canonicalOriginFor(state CompactionState, canonical, view []provider.Message, head int) func(int) int {
 	projected := len(state.Projection.Messages)
 	// The view is either canonical itself, or the projection spliced with
@@ -337,10 +381,14 @@ func canonicalOriginFor(state CompactionState, canonical, view []provider.Messag
 			return -1
 		}
 	}
-	covered := state.Projection.CoveredCount
+	covered := min(state.Projection.CoveredCount, len(canonical))
+	projectedOrigins := projectionCanonicalOrigins(view[:projected], canonical[:covered])
 	return func(i int) int {
 		pos := head + i
 		if pos < projected {
+			if pos < len(projectedOrigins) {
+				return projectedOrigins[pos]
+			}
 			return -1
 		}
 		if origin := covered + (pos - projected); origin < len(canonical) {
@@ -348,6 +396,62 @@ func canonicalOriginFor(state CompactionState, canonical, view []provider.Messag
 		}
 		return -1
 	}
+}
+
+// projectionCanonicalOrigins matches the verbatim turns a projection kept back
+// to their canonical positions. A message ID is authoritative; without one, a
+// provider-visible fingerprint must occur exactly once in the covered prefix,
+// so an ambiguous match answers -1 instead of naming the wrong message.
+func projectionCanonicalOrigins(projection, canonical []provider.Message) []int {
+	origins := make([]int, len(projection))
+	for i := range origins {
+		origins[i] = -1
+	}
+	byID := make(map[string]int, len(canonical))
+	byFingerprint := make(map[string]int, len(canonical))
+	ambiguous := make(map[string]bool)
+	for i, m := range canonical {
+		if !foldIndexTurn(m) {
+			continue
+		}
+		if m.ID != "" {
+			byID[m.ID] = i
+		}
+		fingerprint := providerVisibleFingerprint([]provider.Message{m})
+		if _, seen := byFingerprint[fingerprint]; seen {
+			ambiguous[fingerprint] = true
+		} else {
+			byFingerprint[fingerprint] = i
+		}
+	}
+	for i, m := range projection {
+		if !foldIndexTurn(m) {
+			continue
+		}
+		if m.ID != "" {
+			if pos, ok := byID[m.ID]; ok {
+				origins[i] = pos
+			}
+			continue
+		}
+		fingerprint := providerVisibleFingerprint([]provider.Message{m})
+		if pos, ok := byFingerprint[fingerprint]; ok && !ambiguous[fingerprint] {
+			origins[i] = pos
+		}
+	}
+	return origins
+}
+
+// foldIndexTurn reports whether a message is a user or assistant turn the index
+// can name: a summary, host notice, or wordless tool-call reply is not one.
+func foldIndexTurn(m provider.Message) bool {
+	if m.LocalOnly || IsPinnedContextRevision(m) {
+		return false
+	}
+	if m.Role == provider.RoleAssistant {
+		return strings.TrimSpace(m.Content) != ""
+	}
+	return m.Role == provider.RoleUser && !isCompactionSummary(m) && !IsHostGeneratedUserMessage(m)
 }
 
 // compressFoldIndexRegion derives the fold region and kept-mask for the
@@ -382,12 +486,12 @@ func compressFoldIndexRegion(visible []provider.Message, plan visibleCompression
 // host-written index. It never retries the summary — the appended index is
 // authoritative, so a contaminated digest loses nothing but prose lines.
 //
-// region is the working-view slice being folded, regionOffset its position in
-// view (head), keptAt the region positions the projection still shows, and
-// fold the summarizer input (read for the prior index only; never modified).
-func (a *Agent) foldIndexAttach(summary string, region []provider.Message, view []provider.Message, head int, keptAt func(int) bool, canonical []provider.Message, state CompactionState, fold []provider.Message) string {
+// region is the working-view slice being folded, keptAt the region positions
+// the projection still shows, origin maps region positions to canonical slots,
+// and fold the summarizer input (read for the prior index only; never modified).
+func (a *Agent) foldIndexAttach(summary string, region []provider.Message, keptAt func(int) bool, origin func(int) int, fold []provider.Message) string {
 	prose, _ := splitFoldIndex(summary)
 	prose = stripIndexLines(prose)
-	entries := buildFoldIndex(region, keptAt, canonicalOriginFor(state, canonical, view, head))
+	entries := buildFoldIndex(region, keptAt, origin)
 	return a.attachFoldIndex(prose, priorFoldIndexFrom(fold), entries)
 }

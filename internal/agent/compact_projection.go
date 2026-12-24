@@ -62,6 +62,7 @@ func (a *Agent) CompressContext(ctx context.Context, req tool.CompressRequest) (
 type explicitCompressionSnapshot struct {
 	canonical         []provider.Message
 	visible           []provider.Message
+	visibleOrigins    []int
 	transcriptVersion uint64
 	coveredHash       string
 	projectionVersion uint64
@@ -83,14 +84,18 @@ func (a *Agent) snapshotExplicitCompression() explicitCompressionSnapshot {
 	canonical, version := conv.snapshotMessagesVersion()
 	cacheKey := a.currentPromptCacheKey()
 	visible := canonical
+	origins := identityOrigins(len(canonical))
 	if projectionValid(state, canonical) {
 		if projected := modelVisibleFromProjection(state.Projection, canonical); len(projected) > 0 {
 			visible = projected
+			origins = modelVisibleOrigins(state.Projection, projected, canonical)
 		}
 	}
+	filtered, filteredOrigins := compressionVisibleMessagesWithOrigins(visible, origins)
 	return explicitCompressionSnapshot{
 		canonical:         canonical,
-		visible:           compressionVisibleMessages(visible),
+		visible:           filtered,
+		visibleOrigins:    filteredOrigins,
 		transcriptVersion: version,
 		coveredHash:       coveredPrefixHash(canonical, len(canonical)),
 		projectionVersion: state.Projection.ProjectionVersion,
@@ -99,21 +104,6 @@ func (a *Agent) snapshotExplicitCompression() explicitCompressionSnapshot {
 		conversation:      conv,
 		sessionPath:       path,
 	}
-}
-
-func compressionVisibleMessages(msgs []provider.Message) []provider.Message {
-	out := make([]provider.Message, 0, len(msgs)+1)
-	for _, msg := range msgs {
-		if !msg.LocalOnly {
-			summary, user, split := splitLegacyCoalescedSummary(msg)
-			if split {
-				out = append(out, summary, user)
-			} else {
-				out = append(out, msg)
-			}
-		}
-	}
-	return out
 }
 
 // Older schema-v1 sidecars may have persisted a strict-role merge of the
@@ -232,12 +222,9 @@ func (a *Agent) compressVisibleRange(
 	// Same product-side index step as the automatic path: a digest from this
 	// fold is addressed exactly like one the host installed on its own.
 	if a.foldIndexEnabled() {
-		a.sess.compactionMu.Lock()
-		stateSnapshot := a.sess.compactionState
-		a.sess.compactionMu.Unlock()
 		region, regionStart, keptAt := compressFoldIndexRegion(snap.visible, plan)
 		if region != nil {
-			summary = a.foldIndexAttach(summary, region, snap.visible, regionStart, keptAt, snap.canonical, stateSnapshot, prepared.fold)
+			summary = a.foldIndexAttach(summary, region, keptAt, regionOrigin(snap.visibleOrigins, regionStart), prepared.fold)
 		}
 	}
 	summary, err = a.interceptCompactionComplete(ctx, summary)
@@ -601,7 +588,7 @@ func (a *Agent) compactToProjectionLocked(ctx context.Context, trigger, instruct
 		keptAt := func(i int) bool {
 			return isSessionContextMessage(region[i]) && head+i == latestContext
 		}
-		summary = a.foldIndexAttach(summary, region, msgs, head, keptAt, canonical, stateSnapshot, fold)
+		summary = a.foldIndexAttach(summary, region, keptAt, canonicalOriginFor(stateSnapshot, canonical, msgs, head), fold)
 	}
 	summary, err = a.interceptCompactionComplete(ctx, summary)
 	if err != nil {

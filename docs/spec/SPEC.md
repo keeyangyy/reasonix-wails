@@ -399,9 +399,11 @@ runs the session remains append-only and cache-friendly. `context_window = 0`
 disables automatic compaction for an instance.
 
 **Folded-work index and recall.** A compaction digest can carry a folded-work
-index, and the `recall` tool reads folded content back through it. It is on by
-default (`agent.fold_index`, `internal/config/config.go`); setting it to `false`
-omits the index, which drops the per-fold byte cost but leaves folded material
+index — one line per folded user or assistant turn — and the `recall` tool
+reads folded content back through it. Tool calls stay out of the index and are
+reachable through a recall query search. The index is on by default
+(`agent.fold_index`, `internal/config/config.go`); setting it to `false` omits
+the index, which drops the per-fold byte cost but leaves folded material
 reachable only through the canonical transcript. `FoldIndexEnabled()` treats an
 absent key as enabled.
 
