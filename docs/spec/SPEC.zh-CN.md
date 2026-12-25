@@ -487,7 +487,8 @@ MCP 启动与单次工具调用使用不同生命周期。调用方只短暂等�
 - MCP long tail：`headersHelper`、更多 `.mcp.json` scope、tool-search 延迟加载、`list_changed`、channel、elicitation、root，以及可提供 provider 的插件。
 - 增加 Anthropic-native provider kind，用于验证 registry 不依赖单一 wire format，并支持原生 prompt cache control。
 - 把“始终允许”规则持久化到项目配置，以及为 `reasonix run` 提供 session 级权限覆盖。
-**折叠工作索引与 recall。** 压缩摘要可以携带折叠工作索引，`recall` 工具据此取回折叠内容。
+**折叠工作索引与 recall。** 压缩摘要可以携带折叠工作索引，索引按被折叠的 user / assistant
+轮次各列一行，`recall` 工具据此取回折叠内容；工具调用不进索引，用 `recall` 的 query 搜索即可找到。
 该能力默认开启（`agent.fold_index`，见 `internal/config/config.go`）；设为 `false` 则不写索引，
 省下一次折叠的字节开销，但折叠内容只能通过 canonical transcript 取回。`FoldIndexEnabled()`
 把「键缺失」视为开启。

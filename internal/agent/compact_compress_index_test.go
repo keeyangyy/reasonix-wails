@@ -46,3 +46,79 @@ func TestFoldIndexAttachedOnCompressToolPath(t *testing.T) {
 		t.Fatalf("recall after compress missing the original:\n%s", recalled.Text)
 	}
 }
+
+// A turn kept verbatim in one projection must keep its canonical address when
+// a later compression folds it: the index line still names the original slot.
+func TestFoldIndexRestoresKeptTurnOriginAcrossCompressions(t *testing.T) {
+	a, _, _ := newFoldIndexAgent("digest", []provider.Message{
+		{Role: provider.RoleSystem, Content: "sys"},
+		{Role: provider.RoleUser, Content: "first user turn"},
+		{Role: provider.RoleAssistant, Content: strings.Repeat("alpha ", 300)},
+		{Role: provider.RoleUser, Content: "second user turn"},
+		{Role: provider.RoleAssistant, Content: strings.Repeat("beta ", 300)},
+	})
+	ctx := context.Background()
+	res, err := a.CompressContext(ctx, tool.CompressRequest{Direction: "before", Anchor: "second user turn"})
+	if err != nil {
+		t.Fatalf("first compress: %v", err)
+	}
+	if res.Status != "ok" {
+		t.Fatalf("first compress status %q reason %q", res.Status, res.Reason)
+	}
+	res, err = a.CompressContext(ctx, tool.CompressRequest{Direction: "after", Anchor: "second user turn"})
+	if err != nil {
+		t.Fatalf("second compress: %v", err)
+	}
+	if res.Status != "ok" {
+		t.Fatalf("second compress status %q reason %q", res.Status, res.Reason)
+	}
+	index := foldIndexSection(foldSummaryText(t, a))
+	if !strings.Contains(index, `#3 you  "second user turn"`) {
+		t.Fatalf("kept user turn lost its canonical address:\n%s", index)
+	}
+	if !strings.Contains(index, `#4 assistant  "beta beta`) {
+		t.Fatalf("kept assistant reply lost its canonical address:\n%s", index)
+	}
+	recalled, err := a.RecallContext(ctx, tool.RecallRequest{Positions: []int{4}})
+	if err != nil {
+		t.Fatalf("recall #4: %v", err)
+	}
+	if !strings.Contains(recalled.Text, "beta") {
+		t.Fatalf("recall #4 missed the folded reply:\n%s", recalled.Text)
+	}
+}
+
+// A LocalOnly record dropped from the explicit compress view must not shift
+// the canonical addresses the index mints: the assistant line still names the
+// original reply slot, not the local-only record ahead of it.
+func TestFoldIndexCompressSkipsLocalOnlyWhenMappingAddresses(t *testing.T) {
+	a, _, _ := newFoldIndexAgent("digest", []provider.Message{
+		{Role: provider.RoleSystem, Content: "sys"},
+		{Role: provider.RoleUser, Content: "first user turn"},
+		{Role: provider.RoleAssistant, Content: "interrupted draft", LocalOnly: true},
+		{Role: provider.RoleAssistant, Content: strings.Repeat("alpha ", 300)},
+		{Role: provider.RoleUser, Content: "anchor turn"},
+		{Role: provider.RoleAssistant, Content: "short reply"},
+	})
+	res, err := a.CompressContext(context.Background(), tool.CompressRequest{Direction: "before", Anchor: "anchor turn"})
+	if err != nil {
+		t.Fatalf("CompressContext: %v", err)
+	}
+	if res.Status != "ok" {
+		t.Fatalf("compress status %q reason %q", res.Status, res.Reason)
+	}
+	index := foldIndexSection(foldSummaryText(t, a))
+	if !strings.Contains(index, `#3 assistant  "alpha alpha`) {
+		t.Fatalf("assistant turn lost its canonical address:\n%s", index)
+	}
+	if strings.Contains(index, "#2 assistant") {
+		t.Fatalf("assistant turn named the local-only slot:\n%s", index)
+	}
+	recalled, err := a.RecallContext(context.Background(), tool.RecallRequest{Positions: []int{3}})
+	if err != nil {
+		t.Fatalf("recall #3: %v", err)
+	}
+	if !strings.Contains(recalled.Text, "alpha") {
+		t.Fatalf("recall #3 missed the folded reply:\n%s", recalled.Text)
+	}
+}
