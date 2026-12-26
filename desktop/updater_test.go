@@ -381,10 +381,10 @@ func TestLegacyChannelsSelectOfficialPointers(t *testing.T) {
 	if !reflect.DeepEqual(stable, want) || !reflect.DeepEqual(preview, want) {
 		t.Fatalf("manifest endpoints: stable=%q preview=%q want=%q", stable, preview, want)
 	}
-	if got := downloadPage("preview"); got != "https://reasonix.io/?download=desktop#start" {
+	if got := downloadPage("preview"); got != downloadPageURL {
 		t.Errorf("legacy preview download page = %q", got)
 	}
-	if got := manifestDownloadPage("preview", "https://reasonix.io/?channel=preview&download=desktop#start"); got != "https://reasonix.io/?download=desktop#start" {
+	if got := manifestDownloadPage("preview", manifestDownloadPageURL); got != manifestDownloadPageURL {
 		t.Errorf("manifest official page = %q", got)
 	}
 	if got := manifestDownloadPage("preview", "https://example.com/releases"); got != "https://example.com/releases" {
@@ -392,8 +392,8 @@ func TestLegacyChannelsSelectOfficialPointers(t *testing.T) {
 	}
 	for _, unsafe := range []string{
 		"javascript:alert(1)",
-		"http://reasonix.io/#start",
-		"https://user@reasonix.io/#start",
+		"http://example.com/releases",
+		"https://user@example.com/releases",
 	} {
 		if got := manifestDownloadPage("preview", unsafe); got != downloadPage("stable") {
 			t.Errorf("unsafe manifest page %q = %q, want official fallback", unsafe, got)
@@ -442,7 +442,7 @@ func validDesktopManifest(t *testing.T, selected, manifestVersion string) update
 	requiredAssets := append([]requiredDesktopAsset(nil), requiredDesktopUpdaterAssets...)
 	requiredAssets = append(requiredAssets, requiredDesktopDownloadAssets...)
 	for _, required := range requiredAssets {
-		assetURL := fmt.Sprintf("%s/%s/%s", r2Base, tag, required.filename)
+		assetURL := fmt.Sprintf("https://github.com/keeyangyy/reasonix-wails/releases/download/%s/%s", tag, required.filename)
 		asset := update.Asset{
 			URL:    assetURL,
 			Sig:    assetURL + ".minisig",
@@ -503,7 +503,7 @@ func TestDesktopManifestValidation(t *testing.T) {
 			name: "wrong asset host",
 			mutate: func(m *update.Manifest) {
 				asset := m.Platforms["windows-amd64"]
-				asset.URL = strings.Replace(asset.URL, "dl.reasonix.io", "example.com", 1)
+				asset.URL = strings.Replace(asset.URL, "github.com", "example.com", 1)
 				asset.Sig = asset.URL + ".minisig"
 				m.Platforms["windows-amd64"] = asset
 			},
@@ -582,7 +582,7 @@ func TestDesktopManifestValidation(t *testing.T) {
 		{
 			name: "wrong download page",
 			mutate: func(m *update.Manifest) {
-				m.DownloadPage = "https://reasonix.io/?channel=stable&download=desktop#start"
+				m.DownloadPage = "https://example.com/releases"
 			},
 		},
 	}
@@ -611,8 +611,8 @@ func TestDesktopManifestValidation(t *testing.T) {
 	})
 	t.Run("official manifest rejects legacy rolling asset base", func(t *testing.T) {
 		manifest := validDesktopManifest(t, "stable", "v1.19.0")
-		immutableBase := r2Base + "/desktop-v1.19.0/"
-		rollingBase := r2Base + "/desktop-preview/"
+		immutableBase := "https://github.com/keeyangyy/reasonix-wails/releases/download/desktop-v1.19.0/"
+		rollingBase := "https://github.com/keeyangyy/reasonix-wails/releases/download/desktop-preview/"
 		for key, asset := range manifest.Platforms {
 			asset.URL = strings.Replace(asset.URL, immutableBase, rollingBase, 1)
 			asset.Sig = asset.URL + ".minisig"
@@ -634,7 +634,7 @@ func TestDesktopManifestValidation(t *testing.T) {
 	})
 	t.Run("unified GitHub release base", func(t *testing.T) {
 		manifest := validDesktopManifest(t, "stable", "v1.19.0")
-		oldBase := r2Base + "/desktop-v1.19.0/"
+		oldBase := "https://github.com/keeyangyy/reasonix-wails/releases/download/desktop-v1.19.0/"
 		newBase := "https://github.com/keeyangyy/reasonix-wails/releases/download/v1.19.0/"
 		for key, asset := range manifest.Platforms {
 			asset.URL = strings.Replace(asset.URL, oldBase, newBase, 1)
@@ -731,16 +731,16 @@ func TestValidateUpdateRedirect(t *testing.T) {
 		target    string
 		wantError bool
 	}{
-		{name: "Reasonix first-party redirect", target: "https://dl.reasonix.io/file"},
 		{name: "GitHub redirect", target: "https://github.com/file"},
 		{name: "GitHub HTTPS asset redirect", target: "https://release-assets.githubusercontent.com/file"},
 		{name: "HTTPS downgrade", target: "http://release-assets.githubusercontent.com/file", wantError: true},
 		{name: "userinfo", target: "https://user@release-assets.githubusercontent.com/file", wantError: true},
 		{name: "missing hostname", target: "https:///file", wantError: true},
 		{name: "arbitrary HTTPS host", target: "https://example.com/file", wantError: true},
-		{name: "Reasonix suffix spoof", target: "https://dl.reasonix.io.evil.invalid/file", wantError: true},
+		{name: "retired Reasonix CDN host", target: "https://dl.reasonix.io/file", wantError: true},
+		{name: "retired Reasonix site", target: "https://reasonix.io/file", wantError: true},
 		{name: "GitHub suffix spoof", target: "https://release-assets.githubusercontent.com.evil.invalid/file", wantError: true},
-		{name: "explicit port", target: "https://dl.reasonix.io:443/file", wantError: true},
+		{name: "explicit port", target: "https://github.com:443/file", wantError: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -788,7 +788,7 @@ func TestSaveCachedUpdateMarksEvaluateDownloaded(t *testing.T) {
 
 	data := []byte("verified artifact")
 	asset := update.Asset{
-		URL:    "https://dl.reasonix.io/desktop-v9.9.9/Reasonix-linux-amd64.tar.gz",
+		URL:    "https://github.com/keeyangyy/reasonix-wails/releases/download/desktop-v9.9.9/Reasonix-linux-amd64.tar.gz",
 		Size:   int64(len(data)),
 		SHA256: sha256Hex(data),
 	}
@@ -820,7 +820,7 @@ func TestCachedUpdateRejectsTamperedArtifact(t *testing.T) {
 
 	data := []byte("verified artifact")
 	asset := update.Asset{
-		URL:    "https://dl.reasonix.io/desktop-v9.9.9/Reasonix-linux-amd64.tar.gz",
+		URL:    "https://github.com/keeyangyy/reasonix-wails/releases/download/desktop-v9.9.9/Reasonix-linux-amd64.tar.gz",
 		Size:   int64(len(data)),
 		SHA256: sha256Hex(data),
 	}
@@ -844,7 +844,7 @@ func TestCachedUpdateAcceptsLegacyChannelAlias(t *testing.T) {
 
 	data := []byte("verified artifact")
 	asset := update.Asset{
-		URL:    "https://dl.reasonix.io/desktop-v9.9.9/Reasonix-linux-amd64.tar.gz",
+		URL:    "https://github.com/keeyangyy/reasonix-wails/releases/download/desktop-v9.9.9/Reasonix-linux-amd64.tar.gz",
 		Size:   int64(len(data)),
 		SHA256: sha256Hex(data),
 	}
@@ -889,7 +889,7 @@ func TestDebCacheRequiresSignatureAndRejectsTarballReuse(t *testing.T) {
 
 	data := []byte("deb-bytes")
 	asset := update.Asset{
-		URL:    "https://dl.reasonix.io/desktop-v9.9.9/Reasonix-linux-amd64.deb",
+		URL:    "https://github.com/keeyangyy/reasonix-wails/releases/download/desktop-v9.9.9/Reasonix-linux-amd64.deb",
 		Size:   int64(len(data)),
 		SHA256: sha256Hex(data),
 	}
@@ -922,7 +922,7 @@ func TestDebCacheRequiresSignatureAndRejectsTarballReuse(t *testing.T) {
 	// Portable legacy cache (no artifactKind) remains valid for tarball.
 	tarball := []byte("tarball-bytes")
 	tAsset := update.Asset{
-		URL:    "https://dl.reasonix.io/desktop-v9.9.9/Reasonix-linux-amd64.tar.gz",
+		URL:    "https://github.com/keeyangyy/reasonix-wails/releases/download/desktop-v9.9.9/Reasonix-linux-amd64.tar.gz",
 		Size:   int64(len(tarball)),
 		SHA256: sha256Hex(tarball),
 	}
@@ -1520,7 +1520,7 @@ func TestDownloadRejectsAssetSizeAboveMaximum(t *testing.T) {
 		context.Background(),
 		&http.Client{},
 		nil,
-		"https://dl.reasonix.io/file",
+		"https://example.com/file",
 		maxDesktopReleaseAssetSize+1,
 		nil,
 	); err == nil {

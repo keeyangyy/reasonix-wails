@@ -86,11 +86,11 @@ func TestGenManifest(t *testing.T) {
 	if m.Version != "v1.2.0" {
 		t.Fatalf("version = %q, want v1.2.0", m.Version)
 	}
-	if m.DownloadPage != "https://reasonix.io/?download=desktop#start" {
-		t.Fatalf("download_page = %q, want official install page", m.DownloadPage)
+	if m.DownloadPage != "https://github.com/keeyangyy/reasonix-wails/releases/latest" {
+		t.Fatalf("download_page = %q, want the GitHub releases page", m.DownloadPage)
 	}
-	if m.ReleaseNotesURL != "https://reasonix.io/changelog/v1.2.0/" {
-		t.Fatalf("release_notes_url = %q, want exact version history", m.ReleaseNotesURL)
+	if m.ReleaseNotesURL != "https://github.com/keeyangyy/reasonix-wails/releases/tag/v1.2.0" {
+		t.Fatalf("release_notes_url = %q, want the GitHub release page", m.ReleaseNotesURL)
 	}
 	if len(m.Platforms) != 5 {
 		t.Fatalf("want 5 platforms, got %d: %v", len(m.Platforms), m.Platforms)
@@ -173,8 +173,8 @@ func TestGenManifestCanReuseStableNotesForStandaloneRC(t *testing.T) {
 	if err := json.Unmarshal(raw, &m); err != nil {
 		t.Fatal(err)
 	}
-	if m.ReleaseNotesURL != "https://reasonix.io/changelog/v1.3.0/" {
-		t.Fatalf("release_notes_url = %q, want stable base history", m.ReleaseNotesURL)
+	if m.ReleaseNotesURL != "https://github.com/keeyangyy/reasonix-wails/releases/tag/v1.3.0" {
+		t.Fatalf("release_notes_url = %q, want the stable GitHub release page", m.ReleaseNotesURL)
 	}
 }
 
