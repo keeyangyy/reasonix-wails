@@ -36,17 +36,11 @@ import (
 // has no Wails dependency so the logic is unit-tested directly; updater_app.go is
 // the thin Wails binding that wires these into App methods and progress events.
 
-// Manifest endpoints — R2 CDN first (fast, especially in CN), then the crash
-// worker release gateway, then GitHub as the stable channel's last resort. The
-// selected update channel picks the rolling pointer; it is user-configurable and
-// independent from the build channel embedded for diagnostics/backcompat. The
-// gateway still avoids GitHub's repository-wide /releases/latest shortcut so the
-// app is not coupled to GitHub's homepage badge semantics.
+// The retired upstream CDN and release gateway are gone; releases, the download
+// page and the manifest all live on this repository's GitHub Releases.
 const (
-	r2Base                     = "https://dl.reasonix.io"
-	releaseGatewayBase         = "https://crash.reasonix.io/v1/desktop/releases"
-	downloadPageURL            = "https://reasonix.io/#start"
-	manifestDownloadPageURL    = "https://reasonix.io/?download=desktop#start"
+	downloadPageURL            = "https://github.com/keeyangyy/reasonix-wails/releases/latest"
+	manifestDownloadPageURL    = downloadPageURL
 	httpTimeout                = 15 * time.Second
 	manifestEndpointTimeout    = 5 * time.Second
 	maxDesktopReleaseAssetSize = int64(1 << 30)
@@ -132,12 +126,7 @@ func updaterUserAgent(selected string) string {
 // unavailable (macOS) or the manifest omits its own link.
 func downloadPage(selected string) string {
 	_ = selected
-	u, _ := url.Parse(downloadPageURL)
-	query := u.Query()
-	query.Set("download", "desktop")
-	query.Del("channel")
-	u.RawQuery = query.Encode()
-	return u.String()
+	return downloadPageURL
 }
 
 func manifestDownloadPage(selected, manifestPage string) string {
@@ -152,15 +141,6 @@ func manifestDownloadPage(selected, manifestPage string) string {
 		u.User != nil {
 		return downloadPage(selected)
 	}
-	host := strings.ToLower(u.Hostname())
-	if host != "reasonix.io" && !strings.HasSuffix(host, ".reasonix.io") {
-		return u.String()
-	}
-	query := u.Query()
-	query.Set("download", "desktop")
-	query.Del("channel")
-	u.RawQuery = query.Encode()
-	u.Fragment = "start"
 	return u.String()
 }
 
@@ -248,9 +228,7 @@ func validateUpdateRedirect(req *http.Request, via []*http.Request) error {
 
 func isTrustedUpdateRedirectHost(host string) bool {
 	host = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))
-	return host == "reasonix.io" ||
-		strings.HasSuffix(host, ".reasonix.io") ||
-		host == "github.com" ||
+	return host == "github.com" ||
 		strings.HasSuffix(host, ".githubusercontent.com")
 }
 
@@ -303,11 +281,9 @@ func desktopAssetBases(selected, version string, allowLegacyPreview bool) []stri
 	_ = selected
 	_ = allowLegacyPreview
 	tag := desktopReleaseTag(selected, version)
-	// r2Base stays a recognized base so upstream-shaped URLs remain parseable,
-	// but this fork publishes its artifacts on its own GitHub releases under
-	// both the desktop-<version> and v<version> tags.
+	// This fork publishes its artifacts on its own GitHub releases under both
+	// the desktop-<version> and v<version> tags.
 	return []string{
-		fmt.Sprintf("%s/%s/", r2Base, tag),
 		fmt.Sprintf("https://github.com/keeyangyy/reasonix-wails/releases/download/%s/", tag),
 		fmt.Sprintf("https://github.com/keeyangyy/reasonix-wails/releases/download/%s/", version),
 	}

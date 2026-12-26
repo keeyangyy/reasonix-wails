@@ -223,8 +223,8 @@ func genManifest(dir, version, tag string, notesVersions ...string) error {
 	}
 	m := update.Manifest{
 		Version:         version,
-		DownloadPage:    "https://reasonix.io/?download=desktop#start",
-		ReleaseNotesURL: "https://reasonix.io/changelog/" + notesVersion + "/",
+		DownloadPage:    "https://github.com/keeyangyy/reasonix-wails/releases/latest",
+		ReleaseNotesURL: "https://github.com/keeyangyy/reasonix-wails/releases/tag/" + notesVersion,
 		Platforms:       map[string]update.Asset{},
 		NativePackages:  map[string]update.Asset{},
 		Downloads:       map[string]update.Asset{},
