@@ -436,8 +436,6 @@ export function SettingsPanel({
                       configPath={s.configPath}
                       shadowedByPath={s.shadowedByPath}
                       checkUpdates={s.checkUpdates}
-                      telemetry={s.telemetry !== false}
-                      metrics={s.metrics !== false}
                       settingsBusy={busy}
                       applySettings={apply}
                     />
@@ -6979,16 +6977,12 @@ function UpdatesSection({
   configPath,
   shadowedByPath,
   checkUpdates,
-  telemetry,
-  metrics,
   settingsBusy,
   applySettings,
 }: {
   configPath: string;
   shadowedByPath?: string;
   checkUpdates: boolean;
-  telemetry: boolean;
-  metrics: boolean;
   settingsBusy: boolean;
   applySettings: (fn: () => Promise<void>) => Promise<boolean>;
 }) {
@@ -7153,7 +7147,7 @@ function UpdatesSection({
         label={t("changelog.title")}
         hint={t("changelog.subtitle")}
       >
-        <button className="btn btn--small" onClick={() => void openExternal("https://reasonix.io/changelog/")}>
+        <button className="btn btn--small" onClick={() => void openExternal("https://github.com/keeyangyy/reasonix-wails/releases")}>
           {t("changelog.openWeb")}
           <ExternalLink size={14} aria-hidden="true" />
         </button>
@@ -7166,14 +7160,14 @@ function UpdatesSection({
         <div className="settings-inline-controls">
           <button
             className="btn btn--small"
-            onClick={() => void openExternal("https://github.com/esengine/DeepSeek-Reasonix/issues/new/choose")}
+            onClick={() => void openExternal("https://github.com/keeyangyy/reasonix-wails/issues/new/choose")}
           >
             {t("feedback.submitIssue")}
             <ExternalLink size={14} aria-hidden="true" />
           </button>
           <button
             className="btn btn--small"
-            onClick={() => void openExternal("https://github.com/esengine/DeepSeek-Reasonix/issues")}
+            onClick={() => void openExternal("https://github.com/keeyangyy/reasonix-wails/issues")}
           >
             {t("feedback.viewIssues")}
             <ExternalLink size={14} aria-hidden="true" />
@@ -7207,28 +7201,6 @@ function UpdatesSection({
               value={checkUpdates}
               disabled={settingsBusy}
               onChange={(enabled) => void applySettings(() => app.SetDesktopCheckUpdates(enabled))}
-            />
-          </SettingsField>
-          <SettingsField
-            className="settings-field--wide-copy"
-            label={t("settings.telemetryLabel")}
-            hint={t("settings.telemetryHint")}
-          >
-            <ToggleSegment
-              value={telemetry}
-              disabled={settingsBusy}
-              onChange={(enabled) => void applySettings(() => app.SetDesktopTelemetry(enabled))}
-            />
-          </SettingsField>
-          <SettingsField
-            className="settings-field--wide-copy"
-            label={t("settings.metricsLabel")}
-            hint={t("settings.metricsHint")}
-          >
-            <ToggleSegment
-              value={metrics}
-              disabled={settingsBusy}
-              onChange={(enabled) => void applySettings(() => app.SetDesktopMetrics(enabled))}
             />
           </SettingsField>
           {configPath && (

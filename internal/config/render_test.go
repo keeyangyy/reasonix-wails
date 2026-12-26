@@ -209,7 +209,6 @@ func TestRenderTOMLRoundTrips(t *testing.T) {
 	orig.Desktop.DefaultToolApprovalMode = "auto"
 	orig.Desktop.CheckUpdates = boolPtr(false)
 	orig.Desktop.UpdateChannel = "preview"
-	orig.Desktop.Telemetry = boolPtr(false)
 	orig.Notifications.Enabled = true
 	orig.Notifications.TurnDone = true
 	orig.Notifications.ApprovalRequest = true

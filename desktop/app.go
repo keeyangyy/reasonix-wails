@@ -325,7 +325,7 @@ type App struct {
 	// read-only afterwards, so tabEventSink.Emit reads it without a lock.
 	botBridge *botBridgeHub
 
-	metrics atomic.Pointer[metricsAggregator] // non-nil only when desktop.metrics is opted in; swapped live by SetDesktopMetrics
+	metrics atomic.Pointer[metricsAggregator] // non-nil once created; swapped at startup on non-dev builds
 
 	notificationSenderOnce sync.Once
 	notificationSender     notify.Sender
@@ -461,7 +461,7 @@ func (a *App) startup(ctx context.Context) {
 		applyWindowIconsFromExecutable()
 	})
 
-	if cfg, err := config.Load(); err == nil && cfg.DesktopMetrics() && version != "dev" {
+	if cfg, err := config.Load(); err == nil && version != "dev" {
 		a.metrics.Store(newMetricsAggregator(config.MemoryUserDir()))
 		a.recordSettingsMetricsSnapshot(cfg)
 	}

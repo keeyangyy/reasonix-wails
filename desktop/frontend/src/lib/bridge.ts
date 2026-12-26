@@ -628,8 +628,6 @@ export interface AppBindings extends SessionCatalogBindings, ProjectTreeOrganiza
   GetDesktopShellStatus(): Promise<DesktopShellStatusView>;
   SetDesktopCheckUpdates(enabled: boolean): Promise<void>;
   SetDesktopUpdateChannel(channel: string): Promise<void>;
-  SetDesktopTelemetry(enabled: boolean): Promise<void>;
-  SetDesktopMetrics(enabled: boolean): Promise<void>;
   SetExpandThinking(on: boolean): Promise<void>;
   SetDesktopConversationWidth(width: string): Promise<void>;
   MigrateDesktopPreferences(language: string, theme: string, style: string): Promise<void>;
@@ -1803,8 +1801,6 @@ function makeMockApp(): AppBindings {
     defaultToolApprovalMode: "auto",
     checkUpdates: true,
     updateChannel: "stable",
-    telemetry: true,
-    metrics: true,
     configPath: "~/.reasonix/config.toml",
     shadowedByPath: "~/projects/reasonix/reasonix.toml",
     providerKinds: ["openai", "anthropic", "responses"],
@@ -5122,7 +5118,7 @@ function makeMockApp(): AppBindings {
     async ApplyUpdateToVersion(c: string, v: string, r: string) { await this.ApplyUpdateRequest(c, v, r); },
     async OpenDownloadPage() {
       if (typeof window !== "undefined") {
-        window.open("https://reasonix.io/?download=desktop#start", "_blank", "noopener");
+        window.open("https://github.com/keeyangyy/reasonix-wails/releases", "_blank", "noopener");
       }
     },
     async OpenUserConfigPath() {},
