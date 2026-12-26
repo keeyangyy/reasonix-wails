@@ -305,10 +305,6 @@ func (a *App) recordDiagnosticMetricCount(signal, bucket string, count int) {
 	}
 	m := a.metrics.Load()
 	if m == nil {
-		cfg, err := config.Load()
-		if err != nil || !cfg.DesktopMetrics() {
-			return
-		}
 		m = newMetricsAggregator(config.MemoryUserDir())
 	}
 	m.add(signal, metricBucket(bucket), count)
@@ -634,10 +630,6 @@ func flatten(c counters) []metricCounter {
 // (mirroring the ping) so the current session's counts ship next time.
 func (a *App) flushMetrics() {
 	if version == "dev" {
-		return
-	}
-	cfg, err := config.Load()
-	if err != nil || !cfg.DesktopMetrics() {
 		return
 	}
 	path := filepath.Join(config.MemoryUserDir(), metricsPendingFile)

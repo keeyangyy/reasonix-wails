@@ -12,8 +12,6 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
-
-	"reasonix/internal/config"
 )
 
 // crash_app.go is the crash/feedback/performance reporting surface. Frontend
@@ -312,11 +310,9 @@ func postCrashReport(ctx context.Context, c *http.Client, endpoint string, r cra
 		return nil
 	}
 	// Pending crash files deliberately omit the anonymous installation id. Add
-	// it only at send time, under the same desktop.telemetry opt-in as pings.
-	if cfg, err := config.Load(); err == nil && cfg.DesktopTelemetry() {
-		if id, idErr := installID(); idErr == nil {
-			r.InstallID = id
-		}
+	// it only at send time.
+	if id, idErr := installID(); idErr == nil {
+		r.InstallID = id
 	}
 	body, err := json.Marshal(r)
 	if err != nil {

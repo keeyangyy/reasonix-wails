@@ -597,24 +597,6 @@ func NormalizeLanguage(lang string) string {
 
 // ReasoningLanguage and NormalizeReasoningLanguage live in reasoning_language.go.
 
-// DesktopTelemetry reports whether the desktop sends the anonymous launch ping.
-// It carries no conversation, key, or file data — see desktop/README.md.
-func (c *Config) DesktopTelemetry() bool {
-	if c == nil || c.Desktop.Telemetry == nil {
-		return true
-	}
-	return *c.Desktop.Telemetry
-}
-
-// DesktopMetrics reports whether the desktop sends aggregate desktop metrics —
-// anonymous (signal, bucket) counters, never content. Default on.
-func (c *Config) DesktopMetrics() bool {
-	if c == nil || c.Desktop.Metrics == nil {
-		return true
-	}
-	return *c.Desktop.Metrics
-}
-
 // LSPConfig governs the optional Language Server Protocol tools (lsp_definition,
 // lsp_references, lsp_hover, lsp_diagnostics). Enabled defaults to true; the
 // servers themselves are never bundled — each resolves on PATH and the tool
