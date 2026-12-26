@@ -297,9 +297,7 @@ async function main() {
   release.links = {
     github: `https://github.com/${repository}/releases/tag/${tag}`,
     compare: `https://github.com/${repository}/compare/${from}...${tag}`,
-    download: channel === "prerelease"
-      ? "https://reasonix.io/?download=desktop&channel=preview#start"
-      : "https://reasonix.io/?download=desktop&channel=stable#start",
+    download: `https://github.com/${repository}/releases`,
   };
   release.guides = (release.guides || []).filter((guide) => docLinks.includes(guide.href));
   normalizeReleaseTargets(release);

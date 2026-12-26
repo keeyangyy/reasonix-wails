@@ -7,6 +7,9 @@ import { fileURLToPath } from "node:url";
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const defaultCatalogPath = resolve(repoRoot, "release-notes/releases.json");
 
+const repositorySlug = "keeyangyy/reasonix-wails";
+const releaseTagUrl = (version) => `https://github.com/${repositorySlug}/releases/tag/v${version}`;
+
 const localizedFields = ["title", "body"];
 const changeKinds = ["new", "improved", "fixed"];
 const itemKinds = new Set(["new", "improved", "fixed", "security"]);
@@ -239,7 +242,7 @@ function localized(value, lang) {
 
 function refsSuffix(refs = []) {
   if (!refs.length) return "";
-  return ` (${refs.map((ref) => `[#${ref}](https://github.com/esengine/DeepSeek-Reasonix/pull/${ref})`).join(", ")})`;
+  return ` (${refs.map((ref) => `[#${ref}](https://github.com/${repositorySlug}/pull/${ref})`).join(", ")})`;
 }
 
 function targetLabel(target) {
@@ -320,9 +323,7 @@ export function renderGitHubRelease(release, lang = "zh") {
     "",
     `**${isZh ? "发布渠道" : "Release channel"}：${channelLabel} · v${release.version}**`,
     "",
-    isZh
-      ? `[English →](https://reasonix.io/changelog/v${release.version}/?lang=en) · [网页版完整更新日志 →](https://reasonix.io/changelog/v${release.version}/)`
-      : `[中文 →](https://reasonix.io/changelog/v${release.version}/?lang=zh) · [Full release notes →](https://reasonix.io/changelog/v${release.version}/?lang=en)`,
+    `[GitHub Releases →](${releaseTagUrl(release.version)})`,
     "",
   ];
 
@@ -391,7 +392,7 @@ export function renderGitHubRelease(release, lang = "zh") {
   lines.push(
     `## ${isZh ? "下载与安装" : "Download and install"}`,
     "",
-    `- [${isZh ? "官网按平台下载" : "Platform downloads"}](${release.links.download})`,
+    `- [${isZh ? "GitHub Releases 下载" : "GitHub Releases downloads"}](${release.links.download})`,
     `- [${isZh ? "查看完整差异" : "Full comparison"}](${release.links.compare})`,
     "",
   );

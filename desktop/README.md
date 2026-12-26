@@ -285,27 +285,13 @@ desktop/
 
 ## Telemetry
 
-The desktop app sends one anonymous ping per launch to `crash.reasonix.io`:
-a random anonymous install id (generated locally and not an account id), app
-version, OS, architecture, Windows build/revision or bounded Linux
-distribution/kernel/session facts, and Web Runtime/GPU mode. When the previous
-process ended abnormally, the next normal launch may also send a bounded native
-diagnostic (lifecycle phase, symbolized stack, WebView2 or WebKitGTK Runtime,
-process reason/exit code/recovery fields, window failure kind, and coarse device
-facts).
-Panic values are removed and paths/secrets are scrubbed before the report is
-queued. The install id is attached only while sending and is not stored in a
-pending crash file. It never includes conversations, account data, API keys,
-file contents, usernames, hostnames, GPU driver details, or full local paths.
+This build sends no telemetry. The anonymous launch ping, aggregate quality
+metrics, and native crash-diagnostics upload endpoints belong to retired
+services and are intentionally empty, so every send path is a local no-op. The
+matching Settings switches and the `[desktop] telemetry` / `[desktop] metrics`
+config keys have been removed.
 
-Opt out any time: Settings > Updates > "Anonymous usage ping", or set
-`telemetry = false` under `[desktop]` in the global config. Dev builds
-never ping or upload queued native diagnostics. Frontend crash and
-performance-pressure reports remain separate and are sent only when the user
-clicks "Send report" on the diagnostic UI.
-
-Aggregate quality metrics are also enabled by default and can be disabled from
-Settings > Updates > "Share aggregate quality metrics", or by setting
-`metrics = false` under `[desktop]`. These metrics are anonymous signal/bucket
-counts, lifecycle/window failure buckets, and preference buckets; they never
-include conversations, prompts, keys, paths, base URLs, or file contents.
+Native crash diagnostics stay local and are exported manually; frontend crash
+and performance-pressure reports are kept local as well. Reported diagnostics
+are bounded and scrubbed — no conversations, account data, API keys, file
+contents, usernames, hostnames, GPU driver details, or full local paths.
