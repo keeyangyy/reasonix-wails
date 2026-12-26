@@ -232,14 +232,6 @@ func (a *App) flushPendingCrash() {
 	if len(paths) == 0 {
 		return
 	}
-	cfg, err := config.Load()
-	if err != nil {
-		return
-	}
-	if !cfg.DesktopTelemetry() {
-		removeAllPendingCrashes()
-		return
-	}
 	c, err := httpClient()
 	if err != nil {
 		return

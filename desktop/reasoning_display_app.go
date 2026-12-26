@@ -58,7 +58,7 @@ func (a *App) defaultSettingsView() SettingsView {
 		CloseBehavior: "background", DisplayMode: "standard", ReasoningDisplayMode: "auto",
 		StatusBarStyle: "text", StatusBarItems: config.DefaultDesktopStatusBarItems(), SessionExperience: "standard",
 		DefaultToolApprovalMode: "auto", CheckUpdates: true, UpdateChannel: "stable",
-		Telemetry: true, Metrics: true, ExpandThinking: false, ConversationWidth: "standard",
+		ExpandThinking: false, ConversationWidth: "standard",
 	}
 }
 

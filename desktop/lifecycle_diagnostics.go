@@ -110,14 +110,7 @@ func prepareDesktopDiagnostics(app *App) {
 	app.diagnosticsOwner = true
 	app.diagnosticsOwnerRelease = release
 
-	cfg, err := config.Load()
-	if err != nil {
-		return
-	}
 	app.diagnosticsConfigLoaded = true
-	if !cfg.DesktopTelemetry() {
-		return
-	}
 	app.diagnosticsTelemetry = true
 	tracker := newDesktopLifecycleTracker(root, version, channel)
 	if tracker.start() == nil {

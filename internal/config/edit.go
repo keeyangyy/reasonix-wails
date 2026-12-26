@@ -431,18 +431,6 @@ func (c *Config) SetCompactRatio(ratio float64) error {
 	return nil
 }
 
-// SetDesktopTelemetry sets whether the desktop sends the anonymous launch ping.
-func (c *Config) SetDesktopTelemetry(enabled bool) error {
-	c.Desktop.Telemetry = &enabled
-	return nil
-}
-
-// SetDesktopMetrics sets whether the desktop sends aggregate desktop metrics.
-func (c *Config) SetDesktopMetrics(enabled bool) error {
-	c.Desktop.Metrics = &enabled
-	return nil
-}
-
 // SetDesktopConversationWidth sets the max transcript width preference.
 // standard = 960px fixed; full = 90% of the parent, with a 960px floor.
 // An empty value resets to standard.

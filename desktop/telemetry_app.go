@@ -80,10 +80,6 @@ func (a *App) sendStartupPing() {
 	if version == "dev" {
 		return
 	}
-	cfg, err := config.Load()
-	if err != nil || !cfg.DesktopTelemetry() {
-		return
-	}
 	id, err := installID()
 	if err != nil {
 		return
