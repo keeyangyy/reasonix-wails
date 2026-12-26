@@ -291,7 +291,10 @@ services and are intentionally empty, so every send path is a local no-op. The
 matching Settings switches and the `[desktop] telemetry` / `[desktop] metrics`
 config keys have been removed.
 
-Native crash diagnostics stay local and are exported manually; frontend crash
-and performance-pressure reports are kept local as well. Reported diagnostics
-are bounded and scrubbed — no conversations, account data, API keys, file
-contents, usernames, hostnames, GPU driver details, or full local paths.
+Native crash diagnostics are queued locally and drained on the next non-dev
+launch; because the upload endpoint is intentionally empty, the queued files
+are deleted without anything leaving the machine. Manual diagnostic export does
+not read that pending crash queue. Frontend crash and performance-pressure
+reports likewise have no upload endpoint. Reported diagnostics are bounded and
+scrubbed — no conversations, account data, API keys, file contents, usernames,
+hostnames, GPU driver details, or full local paths.

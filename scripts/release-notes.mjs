@@ -7,8 +7,20 @@ import { fileURLToPath } from "node:url";
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const defaultCatalogPath = resolve(repoRoot, "release-notes/releases.json");
 
-const repositorySlug = "keeyangyy/reasonix-wails";
-const releaseTagUrl = (version) => `https://github.com/${repositorySlug}/releases/tag/v${version}`;
+const defaultRepositorySlug = "keeyangyy/reasonix-wails";
+
+// Each release record names the repository that published it: historical
+// records point at the upstream line, new records at this repository.
+export function releaseRepositorySlug(release) {
+  const match = /^https:\/\/github\.com\/([^/]+\/[^/]+)\//.exec(String(release?.links?.github || ""));
+  return match ? match[1] : defaultRepositorySlug;
+}
+
+export function releasePageUrl(release) {
+  const github = String(release?.links?.github || "").trim();
+  if (github.startsWith("https://github.com/")) return github;
+  return `https://github.com/${releaseRepositorySlug(release)}/releases/tag/v${release.version}`;
+}
 
 const localizedFields = ["title", "body"];
 const changeKinds = ["new", "improved", "fixed"];
@@ -240,7 +252,7 @@ function localized(value, lang) {
   return value[lang] || value.en;
 }
 
-function refsSuffix(refs = []) {
+function refsSuffix(refs = [], repositorySlug = defaultRepositorySlug) {
   if (!refs.length) return "";
   return ` (${refs.map((ref) => `[#${ref}](https://github.com/${repositorySlug}/pull/${ref})`).join(", ")})`;
 }
@@ -254,9 +266,9 @@ function targetsPrefix(item) {
   return `**[${item.targets.map(targetLabel).join(" · ")}]** `;
 }
 
-function renderItems(items, lang) {
+function renderItems(items, lang, repositorySlug = defaultRepositorySlug) {
   return items
-    .map((item) => `- ${targetsPrefix(item)}**${localized(item.title, lang)}** — ${localized(item.body, lang)}${refsSuffix(item.refs)}`)
+    .map((item) => `- ${targetsPrefix(item)}**${localized(item.title, lang)}** — ${localized(item.body, lang)}${refsSuffix(item.refs, repositorySlug)}`)
     .join("\n");
 }
 
@@ -268,7 +280,7 @@ function targetItemCount(release, target) {
   return releaseItems(release).filter((item) => hasTarget(item, target)).length;
 }
 
-function appendTargetSection(lines, release, target, lang) {
+function appendTargetSection(lines, release, target, lang, repositorySlug) {
   const isZh = lang === "zh";
   const title = target === "desktop"
     ? (isZh ? "桌面端更新" : "Desktop updates")
@@ -277,7 +289,7 @@ function appendTargetSection(lines, release, target, lang) {
 
   const highlights = release.highlights.filter((item) => hasTarget(item, target));
   if (highlights.length) {
-    lines.push(`### ${isZh ? "重点内容" : "Highlights"}`, "", renderItems(highlights, lang), "");
+    lines.push(`### ${isZh ? "重点内容" : "Highlights"}`, "", renderItems(highlights, lang, repositorySlug), "");
   }
   const headings = {
     new: isZh ? "新增" : "New",
@@ -286,7 +298,7 @@ function appendTargetSection(lines, release, target, lang) {
   };
   for (const kind of changeKinds) {
     const items = release.changes[kind].filter((item) => hasTarget(item, target));
-    if (items.length) lines.push(`### ${headings[kind]}`, "", renderItems(items, lang), "");
+    if (items.length) lines.push(`### ${headings[kind]}`, "", renderItems(items, lang, repositorySlug), "");
   }
 
   if (!highlights.length && !changeKinds.some((kind) => release.changes[kind].some((item) => hasTarget(item, target)))) {
@@ -300,7 +312,7 @@ function appendTargetSection(lines, release, target, lang) {
   }
 }
 
-function appendOtherTargetSection(lines, release, lang) {
+function appendOtherTargetSection(lines, release, lang, repositorySlug) {
   const isZh = lang === "zh";
   const isOtherOnly = (item) => item.targets?.length && !hasTarget(item, "desktop") && !hasTarget(item, "cli");
   const highlights = release.highlights.filter(isOtherOnly);
@@ -308,9 +320,9 @@ function appendOtherTargetSection(lines, release, lang) {
   if (!highlights.length && !changeKinds.some((kind) => changes[kind].length)) return;
 
   lines.push(`## ${isZh ? "其他项目更新" : "Other project updates"}`, "");
-  if (highlights.length) lines.push(renderItems(highlights, lang), "");
+  if (highlights.length) lines.push(renderItems(highlights, lang, repositorySlug), "");
   for (const kind of changeKinds) {
-    if (changes[kind].length) lines.push(renderItems(changes[kind], lang), "");
+    if (changes[kind].length) lines.push(renderItems(changes[kind], lang, repositorySlug), "");
   }
 }
 
@@ -318,12 +330,13 @@ export function renderGitHubRelease(release, lang = "zh") {
   const isZh = lang === "zh";
   const isPreview = release.channel === "prerelease";
   const channelLabel = isPreview ? (isZh ? "预览版" : "Preview") : (isZh ? "稳定版" : "Stable");
+  const repositorySlug = releaseRepositorySlug(release);
   const lines = [
     `> ${localized(release.summary, lang)}`,
     "",
     `**${isZh ? "发布渠道" : "Release channel"}：${channelLabel} · v${release.version}**`,
     "",
-    `[GitHub Releases →](${releaseTagUrl(release.version)})`,
+    `[GitHub Releases →](${releasePageUrl(release)})`,
     "",
   ];
 
@@ -351,11 +364,11 @@ export function renderGitHubRelease(release, lang = "zh") {
       `**Desktop ${targetItemCount(release, "desktop")} · CLI ${targetItemCount(release, "cli")}**`,
       "",
     );
-    appendTargetSection(lines, release, "desktop", lang);
-    appendTargetSection(lines, release, "cli", lang);
-    appendOtherTargetSection(lines, release, lang);
+    appendTargetSection(lines, release, "desktop", lang, repositorySlug);
+    appendTargetSection(lines, release, "cli", lang, repositorySlug);
+    appendOtherTargetSection(lines, release, lang, repositorySlug);
   } else {
-    lines.push(`## ${isZh ? "重点内容" : "Highlights"}`, "", renderItems(release.highlights, lang), "");
+    lines.push(`## ${isZh ? "重点内容" : "Highlights"}`, "", renderItems(release.highlights, lang, repositorySlug), "");
     const headings = {
       new: isZh ? "新功能" : "New",
       improved: isZh ? "改进" : "Improved",
@@ -364,17 +377,17 @@ export function renderGitHubRelease(release, lang = "zh") {
     for (const kind of changeKinds) {
       const items = release.changes[kind];
       if (!items.length) continue;
-      lines.push(`## ${headings[kind]}`, "", renderItems(items, lang), "");
+      lines.push(`## ${headings[kind]}`, "", renderItems(items, lang, repositorySlug), "");
     }
   }
 
   lines.push(`## ${isZh ? "升级提醒" : "Upgrade notes"}`, "");
-  if (release.upgrade.length) lines.push(renderItems(release.upgrade, lang));
+  if (release.upgrade.length) lines.push(renderItems(release.upgrade, lang, repositorySlug));
   else lines.push(isZh ? "本版本无需手动迁移。" : "No manual migration is required.");
   lines.push("");
 
   lines.push(`## ${isZh ? "风险提示" : "Risk notes"}`, "");
-  if (release.risks.length) lines.push(renderItems(release.risks, lang));
+  if (release.risks.length) lines.push(renderItems(release.risks, lang, repositorySlug));
   else lines.push(isZh ? "当前没有需要额外操作的已知风险。" : "There are no known risks requiring extra action.");
   lines.push("");
 
@@ -389,10 +402,14 @@ export function renderGitHubRelease(release, lang = "zh") {
     );
   }
 
+  const downloadUrl = release.links.download;
+  const downloadLabel = downloadUrl.startsWith("https://github.com/")
+    ? (isZh ? "GitHub Releases 下载" : "GitHub Releases downloads")
+    : (isZh ? "官网按平台下载" : "Platform downloads");
   lines.push(
     `## ${isZh ? "下载与安装" : "Download and install"}`,
     "",
-    `- [${isZh ? "GitHub Releases 下载" : "GitHub Releases downloads"}](${release.links.download})`,
+    `- [${downloadLabel}](${downloadUrl})`,
     `- [${isZh ? "查看完整差异" : "Full comparison"}](${release.links.compare})`,
     "",
   );

@@ -25,8 +25,40 @@ test("GitHub rendering keeps product sections and source PR links", async () => 
   assert.match(markdown, /## 升级提醒/);
   assert.match(markdown, /## 风险提示/);
   assert.match(markdown, /## 致谢/);
-  assert.match(markdown, /\/pull\/6460/);
-  assert.match(markdown, /github\.com\/keeyangyy\/reasonix-wails\/releases\/tag\/v1\.17\.13/);
+  assert.match(markdown, /github\.com\/esengine\/DeepSeek-Reasonix\/pull\/6460/);
+  assert.match(markdown, /github\.com\/esengine\/DeepSeek-Reasonix\/releases\/tag\/desktop-v1\.17\.13/);
+  assert.match(markdown, /\[官网按平台下载\]/);
+});
+
+test("GitHub rendering follows a record's own repository and release page", () => {
+  const release = {
+    version: "0.2.0",
+    date: "2026-12-26",
+    channel: "stable",
+    title: { en: "Release", zh: "发布" },
+    summary: { en: "Summary", zh: "摘要" },
+    surfaces: ["desktop"],
+    guides: [],
+    highlights: [{
+      kind: "fixed",
+      title: { en: "Fix", zh: "修复" },
+      body: { en: "A fix.", zh: "一项修复。" },
+      refs: [80],
+    }],
+    changes: { new: [], improved: [], fixed: [] },
+    upgrade: [],
+    risks: [],
+    contributors: [],
+    links: {
+      github: "https://github.com/keeyangyy/reasonix-wails/releases/tag/v0.2.0",
+      compare: "https://github.com/keeyangyy/reasonix-wails/compare/v0.1.0...v0.2.0",
+      download: "https://github.com/keeyangyy/reasonix-wails/releases",
+    },
+  };
+  const markdown = renderGitHubRelease(release, "zh");
+  assert.match(markdown, /github\.com\/keeyangyy\/reasonix-wails\/pull\/80/);
+  assert.match(markdown, /github\.com\/keeyangyy\/reasonix-wails\/releases\/tag\/v0\.2\.0/);
+  assert.match(markdown, /\[GitHub Releases 下载\]/);
 });
 
 test("targeted releases render Desktop and CLI sections from one shared item", async () => {
