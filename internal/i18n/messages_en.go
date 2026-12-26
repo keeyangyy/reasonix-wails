@@ -575,37 +575,10 @@ var English = Messages{
 	UpgradeDownloadingFmt:      "Downloading %s (%s)…",
 	UpgradeDownloadFailed:      "download failed: %v",
 	UpgradeVerifying:           "Verifying checksum…",
-	UpgradeChecksumFailed:      "could not fetch checksum file: %v",
 	UpgradeChecksumMismatchFmt: "SHA256 mismatch: got %s, want %s",
-	UpgradeChecksumNotFoundFmt: "%s not found in SHA256SUMS",
-	UpgradeExtractFailed:       "failed to extract binary: %v",
 	UpgradeApplying:            "Replacing binary…",
 	UpgradeApplyFailed:         "failed to apply update: %v",
 	UpgradeSuccessFmt:          "Updated %s → %s",
-
-	ReportNoPending:           "No pending CLI crash reports.",
-	ReportHeaderFmt:           "CLI crash report %s",
-	ReportCapturedFmt:         "Captured: %s",
-	ReportPreviewOnlyFmt:      "Preview only. Run `reasonix report send %s` to send this report.",
-	ReportSendPrompt:          "Send this sanitized report to crash.reasonix.io?",
-	ReportKept:                "Report kept locally.",
-	ReportDeletedFmt:          "Deleted CLI crash report %s.",
-	ReportSentFmt:             "Sent CLI crash report %s.",
-	ReportConfigFailedFmt:     "cannot load network configuration: %v",
-	ReportUploadFailedFmt:     "report upload failed; the local report was kept: %v",
-	ReportSentDeleteFailedFmt: "report was sent but the local copy could not be deleted: %v",
-	ReportUsageBody: `Usage:
-  reasonix report                 preview the newest local report and confirm sending
-  reasonix report list            list local CLI crash reports
-  reasonix report show [ID]       preview a report (newest when ID is omitted)
-  reasonix report send [ID]       send a reviewed report and delete it after success
-  reasonix report delete [ID]     delete a local report without sending`,
-
-	CLITelemetryConsentNotice:           "Reasonix can send anonymous, content-free CLI usage statistics to crash.reasonix.io: a random install ID, version, OS, and fixed quality buckets. It never sends prompts, answers, code, paths, model or tool content, or environment variables. You can disable this later with `reasonix config telemetry off`.",
-	CLITelemetryConsentPrompt:           "Allow anonymous CLI usage statistics?",
-	CLITelemetryConsentInvalid:          "Please answer y or n.",
-	CLITelemetryConsentSaveFailedFmt:    "CLI telemetry remains disabled because the preference could not be saved: %v",
-	CLITelemetryConsentCleanupFailedFmt: "CLI telemetry is disabled, but pending statistics could not be deleted: %v",
 
 	UsageBody: `reasonix — a config- and plugin-driven coding agent (multi-model)
 
@@ -619,8 +592,6 @@ Usage:
   reasonix setup [path]                                 interactive config wizard; writes reasonix.toml (+ .env)
   reasonix config reasoning-language [auto|zh|en|off]    configure visible reasoning language
   reasonix config compact-ratio [--local] [30..85]       configure automatic compaction threshold
-  reasonix config telemetry [auto|on|off]                configure content-free CLI usage metrics
-  reasonix report [list|show|send|delete] [ID]           review and explicitly send local CLI crash reports
   reasonix mcp <add|remove|list|import>                 manage MCP servers in reasonix.toml
   reasonix subagent <list|create|edit|delete|try|run>   manage and run isolated subagent profiles
   reasonix init                                         show how to generate project memory (AGENTS.md)

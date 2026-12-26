@@ -26,11 +26,10 @@ import (
 // so newly added keys are covered automatically. Fields that are deliberately
 // out of scope are skipped via the explicit list below.
 func TestCatalogsAgreeOnCodeTokens(t *testing.T) {
-	// UsageBody and ReportUsageBody are multi-line free-form translated prose
-	// (help text), not code tokens. All other fields are checked automatically.
+	// UsageBody is multi-line free-form translated prose (help text), not code
+	// tokens. All other fields are checked automatically.
 	excluded := map[string]bool{
-		"UsageBody":       true,
-		"ReportUsageBody": true,
+		"UsageBody": true,
 	}
 
 	en := reflect.ValueOf(English)

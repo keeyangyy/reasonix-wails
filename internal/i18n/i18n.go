@@ -616,34 +616,10 @@ type Messages struct {
 	UpgradeDownloadingFmt      string // "Downloading %s (%s)…"
 	UpgradeDownloadFailed      string // "download failed: %v"
 	UpgradeVerifying           string // "Verifying checksum…"
-	UpgradeChecksumFailed      string // "could not fetch checksum file: %v"
 	UpgradeChecksumMismatchFmt string // SHA256 mismatch detail
-	UpgradeChecksumNotFoundFmt string // asset not listed in SHA256SUMS
-	UpgradeExtractFailed       string // "failed to extract binary: %v"
 	UpgradeApplying            string // "Replacing binary…"
 	UpgradeApplyFailed         string // "failed to apply update: %v"
 	UpgradeSuccessFmt          string // "Updated %s → %s"
-
-	// `reasonix report` — local CLI crash review and explicit upload
-	ReportNoPending           string
-	ReportHeaderFmt           string
-	ReportCapturedFmt         string
-	ReportPreviewOnlyFmt      string
-	ReportSendPrompt          string
-	ReportKept                string
-	ReportDeletedFmt          string
-	ReportSentFmt             string
-	ReportConfigFailedFmt     string
-	ReportUploadFailedFmt     string
-	ReportSentDeleteFailedFmt string
-	ReportUsageBody           string
-
-	// First eligible interactive CLI telemetry consent.
-	CLITelemetryConsentNotice           string
-	CLITelemetryConsentPrompt           string
-	CLITelemetryConsentInvalid          string
-	CLITelemetryConsentSaveFailedFmt    string
-	CLITelemetryConsentCleanupFailedFmt string
 
 	// usage / help
 	UsageBody string // full multi-line help text

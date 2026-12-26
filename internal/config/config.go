@@ -50,7 +50,6 @@ type Config struct {
 	CLI              CLIConfig           `toml:"cli"`
 	Desktop          DesktopConfig       `toml:"desktop"`
 	Billing          BillingConfig       `toml:"billing"`
-	Telemetry        TelemetryConfig     `toml:"telemetry"`
 	Notifications    NotificationsConfig `toml:"notifications"`
 	Agent            AgentConfig         `toml:"agent"`
 	Providers        []ProviderEntry     `toml:"providers"`
@@ -146,43 +145,6 @@ func (e *systemPromptFileError) Unwrap() error { return errors.Join(e.errors...)
 func IsMissingSystemPromptFile(err error) bool {
 	var target *systemPromptFileError
 	return errors.As(err, &target) && target.allMissing
-}
-
-// TelemetryConfig controls content-free CLI usage metrics. It is user-global:
-// project reasonix.toml values are ignored so a cloned repository cannot opt a
-// user into reporting.
-type TelemetryConfig struct {
-	CLIMetrics string `toml:"cli_metrics"` // auto|on|off; empty means consent has not been requested
-}
-
-// CLITelemetryConfigured reports whether the user has made an explicit CLI
-// telemetry choice. The runtime policy still treats an absent value as auto,
-// but persistence must preserve absence until the first eligible consent prompt.
-func (c *Config) CLITelemetryConfigured() bool {
-	if c == nil {
-		return false
-	}
-	switch strings.ToLower(strings.TrimSpace(c.Telemetry.CLIMetrics)) {
-	case "auto", "on", "off":
-		return true
-	default:
-		return false
-	}
-}
-
-// CLITelemetryMode returns the normalized CLI telemetry policy.
-func (c *Config) CLITelemetryMode() string {
-	if c == nil {
-		return "auto"
-	}
-	switch strings.ToLower(strings.TrimSpace(c.Telemetry.CLIMetrics)) {
-	case "on":
-		return "on"
-	case "off":
-		return "off"
-	default:
-		return "auto"
-	}
 }
 
 // LoadWarnings returns non-fatal config load issues (corrupt files recovered in

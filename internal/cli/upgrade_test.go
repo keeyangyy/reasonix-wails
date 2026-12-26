@@ -1,9 +1,7 @@
 package cli
 
 import (
-	"archive/tar"
 	"bytes"
-	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -11,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -42,31 +39,23 @@ func TestNormalizeVersion(t *testing.T) {
 	}
 }
 
-func TestVerifyChecksum(t *testing.T) {
+func TestVerifyAssetDigest(t *testing.T) {
 	content := []byte("hello world")
 	sum := sha256.Sum256(content)
-	hash := hex.EncodeToString(sum[:])
+	digest := "sha256:" + hex.EncodeToString(sum[:])
 
-	t.Run("match", func(t *testing.T) {
-		checksumFile := fmt.Appendf(nil, "%s  reasonix-linux-amd64.tar.gz\n", hash)
-		if err := verifyChecksum(content, "reasonix-linux-amd64.tar.gz", checksumFile); err != nil {
-			t.Errorf("unexpected error: %v", err)
-		}
-	})
-
-	t.Run("mismatch", func(t *testing.T) {
-		checksumFile := fmt.Appendf(nil, "%s  reasonix-linux-amd64.tar.gz\n", "0000000000000000000000000000000000000000000000000000000000000000")
-		if err := verifyChecksum(content, "reasonix-linux-amd64.tar.gz", checksumFile); err == nil {
-			t.Error("expected checksum mismatch error")
-		}
-	})
-
-	t.Run("not found", func(t *testing.T) {
-		checksumFile := fmt.Appendf(nil, "%s  reasonix-darwin-arm64.tar.gz\n", hash)
-		if err := verifyChecksum(content, "reasonix-linux-amd64.tar.gz", checksumFile); err == nil {
-			t.Error("expected not-found error")
-		}
-	})
+	if err := verifyAssetDigest(content, digest); err != nil {
+		t.Errorf("unexpected error: %v", err)
+	}
+	if err := verifyAssetDigest(content, "sha256:"+strings.Repeat("0", 64)); err == nil {
+		t.Error("expected digest mismatch error")
+	}
+	if err := verifyAssetDigest(content, ""); err == nil {
+		t.Error("expected missing digest error")
+	}
+	if err := verifyAssetDigest(content, "md5:"+hex.EncodeToString(sum[:])); err == nil {
+		t.Error("expected unsupported digest algorithm error")
+	}
 }
 
 func TestUpgradeSuccessMessageIncludesCurrentAndLatestVersions(t *testing.T) {
@@ -85,93 +74,6 @@ func TestUpgradeSuccessMessageIncludesCurrentAndLatestVersions(t *testing.T) {
 	}
 	if strings.Contains(got, "%!") {
 		t.Fatalf("success message %q contains a missing fmt argument marker", got)
-	}
-}
-
-func TestExtractFromTarGz(t *testing.T) {
-	// Build a .tar.gz in memory containing a "reasonix" entry.
-	var buf bytes.Buffer
-	gw := gzip.NewWriter(&buf)
-	tw := tar.NewWriter(gw)
-
-	body := []byte("fake binary content")
-	if err := tw.WriteHeader(&tar.Header{
-		Name: "reasonix",
-		Mode: 0o755,
-		Size: int64(len(body)),
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := tw.Write(body); err != nil {
-		t.Fatal(err)
-	}
-	if err := tw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if err := gw.Close(); err != nil {
-		t.Fatal(err)
-	}
-
-	got, err := extractFromTarGz(buf.Bytes(), "reasonix")
-	if err != nil {
-		t.Fatalf("extractFromTarGz: %v", err)
-	}
-	if !bytes.Equal(got, body) {
-		t.Errorf("extracted body = %q, want %q", got, body)
-	}
-}
-
-func TestExtractFromTarGz_Nested(t *testing.T) {
-	// Archives from goreleaser have the binary at the root with its name.
-	var buf bytes.Buffer
-	gw := gzip.NewWriter(&buf)
-	tw := tar.NewWriter(gw)
-
-	body := []byte("nested binary")
-	if err := tw.WriteHeader(&tar.Header{
-		Name: "reasonix-linux-amd64/reasonix",
-		Mode: 0o755,
-		Size: int64(len(body)),
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := tw.Write(body); err != nil {
-		t.Fatal(err)
-	}
-	if err := tw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if err := gw.Close(); err != nil {
-		t.Fatal(err)
-	}
-
-	got, err := extractFromTarGz(buf.Bytes(), "reasonix")
-	if err != nil {
-		t.Fatalf("extractFromTarGz: %v", err)
-	}
-	if !bytes.Equal(got, body) {
-		t.Errorf("extracted body = %q, want %q", got, body)
-	}
-}
-
-func TestExtractFromTarGz_NotFound(t *testing.T) {
-	var buf bytes.Buffer
-	gw := gzip.NewWriter(&buf)
-	tw := tar.NewWriter(gw)
-	if err := tw.WriteHeader(&tar.Header{
-		Name: "other-file.txt",
-		Mode: 0o644,
-		Size: 3,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	tw.Write([]byte("foo"))
-	tw.Close()
-	gw.Close()
-
-	_, err := extractFromTarGz(buf.Bytes(), "reasonix")
-	if err == nil {
-		t.Error("expected error for missing binary")
 	}
 }
 
@@ -216,8 +118,9 @@ func completeCLIRelease(tag string, prerelease bool) ghRelease {
 	for _, name := range requiredCLIAssets {
 		assets = append(assets, ghAsset{
 			Name:               name,
-			BrowserDownloadURL: fmt.Sprintf("https://github.com/esengine/DeepSeek-Reasonix/releases/download/%s/%s", tag, name),
+			BrowserDownloadURL: fmt.Sprintf("https://github.com/%s/%s/releases/download/%s/%s", ghOwner, ghRepo, tag, name),
 			Size:               42,
+			Digest:             "sha256:" + strings.Repeat("0", 64),
 		})
 	}
 	return ghRelease{TagName: tag, Prerelease: prerelease, Assets: assets}
@@ -252,6 +155,14 @@ func TestPickCLIRelease(t *testing.T) {
 		t.Errorf("official release selection accepted prerelease %q", got)
 	}
 
+	// Authenticated API calls also list drafts: a newer complete draft must not
+	// hide the published stable release.
+	draft := completeCLIRelease("v1.8.0", false)
+	draft.Draft = true
+	if got := pick([]ghRelease{draft, completeCLIRelease("v1.6.0", false)}, cliReleaseStable); got != "v1.6.0" {
+		t.Errorf("release selection accepted draft %q, want v1.6.0", got)
+	}
+
 	incomplete := completeCLIRelease("v1.7.0", false)
 	incomplete.Assets = incomplete.Assets[:len(incomplete.Assets)-1]
 	if got := pick([]ghRelease{incomplete, completeCLIRelease("v1.6.0", false)}, cliReleaseStable); got != "v1.6.0" {
@@ -265,13 +176,13 @@ func TestPickCLIRelease(t *testing.T) {
 	}
 
 	spoofed := completeCLIRelease("v1.7.0", false)
-	spoofed.Assets[0].BrowserDownloadURL = "https://github.com@evil.invalid/esengine/DeepSeek-Reasonix/releases/download/v1.7.0/reasonix-darwin-amd64.tar.gz"
+	spoofed.Assets[0].BrowserDownloadURL = "https://github.com@evil.invalid/keeyangyy/reasonix-wails/releases/download/v1.7.0/reasonix-cli-windows-amd64.exe"
 	if got := pick([]ghRelease{spoofed, completeCLIRelease("v1.6.0", false)}, cliReleaseStable); got != "v1.6.0" {
 		t.Errorf("release with spoofed asset host: got %q, want v1.6.0", got)
 	}
 
 	wrongTag := completeCLIRelease("v1.7.0", false)
-	wrongTag.Assets[0].BrowserDownloadURL = "https://github.com/esengine/DeepSeek-Reasonix/releases/download/v1.6.0/reasonix-darwin-amd64.tar.gz"
+	wrongTag.Assets[0].BrowserDownloadURL = "https://github.com/keeyangyy/reasonix-wails/releases/download/v1.6.0/reasonix-cli-windows-amd64.exe"
 	if got := pick([]ghRelease{wrongTag, completeCLIRelease("v1.6.0", false)}, cliReleaseStable); got != "v1.6.0" {
 		t.Errorf("release with cross-tag asset URL: got %q, want v1.6.0", got)
 	}
@@ -280,6 +191,12 @@ func TestPickCLIRelease(t *testing.T) {
 	empty.Assets[0].Size = 0
 	if got := pick([]ghRelease{empty, completeCLIRelease("v1.6.0", false)}, cliReleaseStable); got != "v1.6.0" {
 		t.Errorf("release with zero-byte asset: got %q, want v1.6.0", got)
+	}
+
+	undigested := completeCLIRelease("v1.7.0", false)
+	undigested.Assets[0].Digest = ""
+	if got := pick([]ghRelease{undigested, completeCLIRelease("v1.6.0", false)}, cliReleaseStable); got != "v1.6.0" {
+		t.Errorf("release with missing digest: got %q, want v1.6.0", got)
 	}
 
 	duplicate := completeCLIRelease("v1.7.0", false)
@@ -293,39 +210,42 @@ func TestPickCLIRelease(t *testing.T) {
 	}
 }
 
-func TestFindCLIPlatformAssetRequiresExactArchiveName(t *testing.T) {
-	release := completeCLIRelease("v1.18.0", false)
+func TestFindCLIPlatformAssetRequiresExactBinaryName(t *testing.T) {
+	release := completeCLIRelease("v0.1.0", false)
 	release.Assets = append([]ghAsset{{
-		Name:               "reasonix-linux-amd64.signature",
+		Name:               "reasonix-cli-windows-amd64.exe.minisig",
 		BrowserDownloadURL: "https://example.invalid/signature",
 	}}, release.Assets...)
 
-	asset := findCLIPlatformAsset(&release, "linux", "amd64")
-	if asset == nil || asset.Name != "reasonix-linux-amd64.tar.gz" {
-		t.Fatalf("Linux asset = %+v, want exact tar.gz archive", asset)
+	asset := findCLIPlatformAsset(&release, "windows", "amd64")
+	if asset == nil || asset.Name != "reasonix-cli-windows-amd64.exe" {
+		t.Fatalf("Windows asset = %+v, want exact standalone CLI binary", asset)
 	}
-	if got := cliPlatformAssetName("windows", "arm64"); got != "reasonix-windows-arm64.zip" {
-		t.Fatalf("Windows asset name = %q, want reasonix-windows-arm64.zip", got)
+	if got := cliPlatformAssetName("linux", "amd64"); got != "" {
+		t.Fatalf("Linux asset name = %q, want none (Windows-only release)", got)
+	}
+	if asset := findCLIPlatformAsset(&release, "linux", "amd64"); asset != nil {
+		t.Fatalf("Linux selection found unpublished asset: %+v", asset)
 	}
 
 	expectedURL := asset.BrowserDownloadURL
 	release.Assets = append([]ghAsset{{
-		Name:               "reasonix-linux-amd64.tar.gz",
-		BrowserDownloadURL: "https://evil.invalid/reasonix-linux-amd64.tar.gz",
+		Name:               "reasonix-cli-windows-amd64.exe",
+		BrowserDownloadURL: "https://evil.invalid/reasonix-cli-windows-amd64.exe",
 	}}, release.Assets...)
-	asset = findCLIPlatformAsset(&release, "linux", "amd64")
+	asset = findCLIPlatformAsset(&release, "windows", "amd64")
 	if asset == nil || asset.BrowserDownloadURL != expectedURL {
 		t.Fatalf("platform selection accepted an unsafe duplicate: %+v", asset)
 	}
 
 	for i := range release.Assets {
-		if release.Assets[i].Name == "reasonix-linux-amd64.tar.gz" &&
+		if release.Assets[i].Name == "reasonix-cli-windows-amd64.exe" &&
 			release.Assets[i].BrowserDownloadURL == expectedURL {
 			release.Assets[i].Size = 0
 		}
 	}
-	if asset := findCLIPlatformAsset(&release, "linux", "amd64"); asset != nil {
-		t.Fatalf("platform selection accepted a zero-byte archive: %+v", asset)
+	if asset := findCLIPlatformAsset(&release, "windows", "amd64"); asset != nil {
+		t.Fatalf("platform selection accepted a zero-byte binary: %+v", asset)
 	}
 }
 
@@ -494,74 +414,22 @@ func TestPersistCLIReleaseChannelRemovesLegacyConfig(t *testing.T) {
 	}
 }
 
-func TestFetchCLIReleasePointer(t *testing.T) {
-	valid := completeCLIRelease("v1.18.0", false)
-	invalidMetadata := completeCLIRelease("v1.18.0-preview.1", true)
-	incomplete := completeCLIRelease("v1.18.0", false)
-	incomplete.Assets = incomplete.Assets[:len(incomplete.Assets)-1]
-	insecure := completeCLIRelease("v1.18.0", false)
-	insecure.Assets[0].BrowserDownloadURL = "http://example.invalid/reasonix.tar.gz"
-
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Accept") != "application/json" || r.Header.Get("User-Agent") != "reasonix-cli" {
-			t.Errorf("unexpected pointer request headers: Accept=%q User-Agent=%q", r.Header.Get("Accept"), r.Header.Get("User-Agent"))
-		}
-		var release ghRelease
-		switch r.URL.Path {
-		case "/valid":
-			release = valid
-		case "/incomplete":
-			release = incomplete
-		case "/insecure":
-			release = insecure
-		default:
-			release = invalidMetadata
-		}
-		if err := json.NewEncoder(w).Encode(release); err != nil {
-			t.Errorf("encode release pointer: %v", err)
-		}
-	}))
-	defer server.Close()
-
-	release, err := fetchCLIReleasePointer(server.Client(), server.URL+"/valid", cliReleaseStable)
-	if err != nil || release.TagName != "v1.18.0" {
-		t.Fatalf("valid official pointer = (%+v, %v)", release, err)
-	}
-	if _, err := fetchCLIReleasePointer(server.Client(), server.URL+"/invalid", cliReleaseStable); err == nil {
-		t.Fatal("prerelease pointer should fail closed")
-	}
-	if _, err := fetchCLIReleasePointer(server.Client(), server.URL+"/incomplete", cliReleaseStable); err == nil {
-		t.Fatal("pointer missing a required CLI asset should fall back")
-	}
-	if _, err := fetchCLIReleasePointer(server.Client(), server.URL+"/insecure", cliReleaseStable); err == nil {
-		t.Fatal("pointer with an insecure asset URL should fall back")
-	}
-}
-
 type upgradeRoundTripFunc func(*http.Request) (*http.Response, error)
 
 func (fn upgradeRoundTripFunc) RoundTrip(request *http.Request) (*http.Response, error) {
 	return fn(request)
 }
 
-func TestFetchLatestReleaseFallsThroughIncompletePointerAndGitHubRelease(t *testing.T) {
-	incompletePointer := completeCLIRelease("v1.8.0", false)
-	incompletePointer.Assets = incompletePointer.Assets[:len(incompletePointer.Assets)-1]
+func TestFetchLatestReleaseSkipsIncompleteAndPicksComplete(t *testing.T) {
 	incompleteGitHub := completeCLIRelease("v1.7.0", false)
 	incompleteGitHub.Assets = incompleteGitHub.Assets[:len(incompleteGitHub.Assets)-1]
 	completeGitHub := completeCLIRelease("v1.6.0", false)
 
 	client := &http.Client{Transport: upgradeRoundTripFunc(func(request *http.Request) (*http.Response, error) {
-		var payload any
-		switch request.URL.String() {
-		case cliGatewayBase + "/stable/latest.json":
-			payload = incompletePointer
-		case ghAPIReleases:
-			payload = []ghRelease{incompleteGitHub, completeGitHub}
-		default:
+		if request.URL.String() != ghAPIReleases {
 			t.Fatalf("unexpected release request: %s", request.URL)
 		}
-		body, err := json.Marshal(payload)
+		body, err := json.Marshal([]ghRelease{incompleteGitHub, completeGitHub})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -579,7 +447,7 @@ func TestFetchLatestReleaseFallsThroughIncompletePointerAndGitHubRelease(t *test
 		t.Fatalf("fetchLatestRelease: %v", err)
 	}
 	if release.TagName != "v1.6.0" {
-		t.Fatalf("fallback release = %q, want v1.6.0", release.TagName)
+		t.Fatalf("release = %q, want v1.6.0", release.TagName)
 	}
 }
 

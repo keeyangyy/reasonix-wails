@@ -1,10 +1,7 @@
 package cli
 
 import (
-	"archive/tar"
-	"archive/zip"
 	"bytes"
-	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -29,11 +26,10 @@ import (
 )
 
 const (
-	ghOwner                = "esengine"
-	ghRepo                 = "DeepSeek-Reasonix"
+	ghOwner                = "keeyangyy"
+	ghRepo                 = "reasonix-wails"
 	ghAPIReleases          = "https://api.github.com/repos/" + ghOwner + "/" + ghRepo + "/releases?per_page=100"
 	ghDownloadBase         = "https://github.com/" + ghOwner + "/" + ghRepo + "/releases/download"
-	cliGatewayBase         = "https://crash.reasonix.io/v1/cli/releases"
 	upgradeTimeout         = 60 * time.Second
 	maxCLIReleaseAssetSize = int64(1 << 30)
 )
@@ -42,6 +38,7 @@ const (
 type ghRelease struct {
 	TagName    string    `json:"tag_name"`
 	Prerelease bool      `json:"prerelease"`
+	Draft      bool      `json:"draft"`
 	Assets     []ghAsset `json:"assets"`
 }
 
@@ -50,6 +47,7 @@ type ghAsset struct {
 	Name               string `json:"name"`
 	BrowserDownloadURL string `json:"browser_download_url"`
 	Size               int64  `json:"size"`
+	Digest             string `json:"digest"`
 }
 
 type cliReleaseChannel string
@@ -60,14 +58,11 @@ const (
 
 var (
 	stableCLITagPattern = regexp.MustCompile(`^v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$`)
-	requiredCLIAssets   = [...]string{
-		"reasonix-darwin-amd64.tar.gz",
-		"reasonix-darwin-arm64.tar.gz",
-		"reasonix-linux-amd64.tar.gz",
-		"reasonix-linux-arm64.tar.gz",
-		"reasonix-windows-amd64.zip",
-		"reasonix-windows-arm64.zip",
-		"SHA256SUMS",
+	sha256DigestPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+	// requiredCLIAssets are the binaries this repository's v* release
+	// publishes for the CLI.
+	requiredCLIAssets = [...]string{
+		"reasonix-cli-windows-amd64.exe",
 	}
 )
 
@@ -268,7 +263,7 @@ func upgradeCommand(args []string, version string) int {
 		return 0
 	}
 
-	// 5. Find the asset for the current platform.
+	// 5. Find the binary for the current platform.
 	base := fmt.Sprintf("reasonix-%s-%s", runtime.GOOS, runtime.GOARCH)
 	asset := findCLIPlatformAsset(rel, runtime.GOOS, runtime.GOARCH)
 	if asset == nil {
@@ -276,47 +271,23 @@ func upgradeCommand(args []string, version string) int {
 		return 1
 	}
 
-	// 6. Find the checksum asset from the same validated release metadata. Do
-	// not synthesize a URL: the manifest's exact URL and size are part of the
-	// release trust boundary.
-	checksumAsset := findCLIReleaseAsset(rel, "SHA256SUMS")
-	if checksumAsset == nil {
-		fmt.Fprintf(os.Stderr, "%s "+i18n.M.UpgradeChecksumFailed+"\n", i18n.M.ErrorPrefix, errors.New("release is missing a valid SHA256SUMS asset"))
-		return 1
-	}
-
-	// 7. Download archive.
+	// 6. Download the release binary.
 	fmt.Printf(i18n.M.UpgradeDownloadingFmt+"\n", asset.Name, humanSize(asset.Size))
-	archiveData, err := fetchBytesSized(c, asset.BrowserDownloadURL, asset.Size)
+	binary, err := fetchBytesSized(c, asset.BrowserDownloadURL, asset.Size)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%s "+i18n.M.UpgradeDownloadFailed+"\n", i18n.M.ErrorPrefix, err)
 		return 1
 	}
 
-	// 8. Verify SHA256 checksum — fail closed: abort on any verification error.
+	// 7. Verify the SHA256 digest published in the release metadata — fail
+	// closed: abort on any verification error.
 	fmt.Println(i18n.M.UpgradeVerifying)
-	checksumData, err := fetchBytesSized(c, checksumAsset.BrowserDownloadURL, checksumAsset.Size)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "%s "+i18n.M.UpgradeChecksumFailed+"\n", i18n.M.ErrorPrefix, err)
-		return 1
-	}
-	if err := verifyChecksum(archiveData, asset.Name, checksumData); err != nil {
+	if err := verifyAssetDigest(binary, asset.Digest); err != nil {
 		fmt.Fprintf(os.Stderr, "%s %v\n", i18n.M.ErrorPrefix, err)
 		return 1
 	}
 
-	// 9. Extract binary from archive.
-	binName := "reasonix"
-	if runtime.GOOS == "windows" {
-		binName = "reasonix.exe"
-	}
-	binary, err := extractBinary(archiveData, asset.Name, binName)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "%s "+i18n.M.UpgradeExtractFailed+"\n", i18n.M.ErrorPrefix, err)
-		return 1
-	}
-
-	// 10. Replace the running binary.
+	// 8. Replace the running binary.
 	fmt.Println(i18n.M.UpgradeApplying)
 	if err := replaceBinary(binary); err != nil {
 		fmt.Fprintf(os.Stderr, "%s "+i18n.M.UpgradeApplyFailed+"\n", i18n.M.ErrorPrefix, err)
@@ -361,7 +332,9 @@ func releaseBelongsToCLIChannel(rel ghRelease, channel cliReleaseChannel) bool {
 	if !isCLITag(rel.TagName) || !versionBelongsToCLIChannel(rel.TagName, channel) {
 		return false
 	}
-	return !rel.Prerelease
+	// A release with push-permission API access also sees drafts; a draft is
+	// unreleased work-in-progress and must never be offered as the latest.
+	return !rel.Prerelease && !rel.Draft
 }
 
 func isHTTPSDownloadURL(raw string) bool {
@@ -435,6 +408,7 @@ func releaseHasCompleteCLIAssets(rel ghRelease) bool {
 		}
 		seen[asset.Name] = true
 		if validCLIAssetSize(asset.Size) &&
+			validCLIAssetDigest(asset.Digest) &&
 			isExpectedCLIAssetURL(asset.BrowserDownloadURL, rel.TagName, asset.Name) {
 			assets[asset.Name] = true
 		}
@@ -447,25 +421,35 @@ func releaseHasCompleteCLIAssets(rel ghRelease) bool {
 	return true
 }
 
+func validCLIAssetDigest(digest string) bool {
+	return sha256DigestPattern.MatchString(strings.TrimSpace(digest))
+}
+
+// cliPlatformAssetName names the standalone CLI binary this repository's
+// releases publish for one platform. Only Windows amd64 is published today.
 func cliPlatformAssetName(goos, goarch string) string {
-	suffix := ".tar.gz"
-	if goos == "windows" {
-		suffix = ".zip"
+	if goos != "windows" || goarch != "amd64" {
+		return ""
 	}
-	return fmt.Sprintf("reasonix-%s-%s%s", goos, goarch, suffix)
+	return "reasonix-cli-windows-amd64.exe"
 }
 
 func findCLIPlatformAsset(rel *ghRelease, goos, goarch string) *ghAsset {
-	return findCLIReleaseAsset(rel, cliPlatformAssetName(goos, goarch))
+	name := cliPlatformAssetName(goos, goarch)
+	if name == "" {
+		return nil
+	}
+	return findCLIReleaseAsset(rel, name)
 }
 
 func findCLIReleaseAsset(rel *ghRelease, name string) *ghAsset {
-	if rel == nil {
+	if rel == nil || name == "" {
 		return nil
 	}
 	for i := range rel.Assets {
 		if rel.Assets[i].Name == name &&
 			validCLIAssetSize(rel.Assets[i].Size) &&
+			validCLIAssetDigest(rel.Assets[i].Digest) &&
 			isExpectedCLIAssetURL(rel.Assets[i].BrowserDownloadURL, rel.TagName, name) {
 			return &rel.Assets[i]
 		}
@@ -523,12 +507,6 @@ func githubRateLimitHint(resp *http.Response) string {
 // fetchLatestRelease queries the GitHub Releases API and returns the newest
 // strict CLI release in the selected public channel.
 func fetchLatestRelease(c *http.Client, channel cliReleaseChannel) (*ghRelease, error) {
-	pointerURL := fmt.Sprintf("%s/%s/latest.json", cliGatewayBase, channel)
-	pointerRelease, pointerErr := fetchCLIReleasePointer(c, pointerURL, channel)
-	if pointerErr == nil {
-		return pointerRelease, nil
-	}
-
 	req, err := http.NewRequest(http.MethodGet, ghAPIReleases, nil)
 	if err != nil {
 		return nil, err
@@ -545,7 +523,7 @@ func fetchLatestRelease(c *http.Client, channel cliReleaseChannel) (*ghRelease, 
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("release gateway: %w; GitHub API: %s%s", pointerErr, resp.Status, githubRateLimitHint(resp))
+		return nil, fmt.Errorf("GitHub API: %s%s", resp.Status, githubRateLimitHint(resp))
 	}
 
 	var rels []ghRelease
@@ -556,37 +534,7 @@ func fetchLatestRelease(c *http.Client, channel cliReleaseChannel) (*ghRelease, 
 	if rel := pickCLIRelease(rels, channel); rel != nil {
 		return rel, nil
 	}
-	return nil, fmt.Errorf("release gateway: %w; no %s CLI release found in recent GitHub releases", pointerErr, channel)
-}
-
-func fetchCLIReleasePointer(c *http.Client, pointerURL string, channel cliReleaseChannel) (*ghRelease, error) {
-	req, err := http.NewRequest(http.MethodGet, pointerURL, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "reasonix-cli")
-
-	resp, err := c.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s", resp.Status)
-	}
-
-	var rel ghRelease
-	if err := json.NewDecoder(resp.Body).Decode(&rel); err != nil {
-		return nil, err
-	}
-	if !releaseBelongsToCLIChannel(rel, channel) {
-		return nil, fmt.Errorf("pointer tag %q does not belong to %s", rel.TagName, channel)
-	}
-	if !releaseHasCompleteCLIAssets(rel) {
-		return nil, fmt.Errorf("pointer tag %q is missing required CLI assets", rel.TagName)
-	}
-	return &rel, nil
+	return nil, fmt.Errorf("no %s CLI release found in recent GitHub releases", channel)
 }
 
 func fetchBytesSized(c *http.Client, url string, expectedSize int64) ([]byte, error) {
@@ -611,80 +559,20 @@ func fetchBytesSized(c *http.Client, url string, expectedSize int64) ([]byte, er
 	return data, nil
 }
 
-// verifyChecksum checks that data's SHA256 matches the entry for fileName in
-// the SHA256SUMS-format checksum file.
-func verifyChecksum(data []byte, fileName string, checksumFile []byte) error {
+// verifyAssetDigest checks that data matches the release metadata's
+// "sha256:<hex>" digest.
+func verifyAssetDigest(data []byte, digest string) error {
+	digest = strings.TrimSpace(digest)
+	if !validCLIAssetDigest(digest) {
+		return fmt.Errorf("release asset digest is missing or not a sha256 digest: %q", digest)
+	}
 	sum := sha256.Sum256(data)
 	got := hex.EncodeToString(sum[:])
-
-	for line := range strings.SplitSeq(strings.TrimSpace(string(checksumFile)), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-		parts := strings.Fields(line)
-		if len(parts) >= 2 && parts[1] == fileName {
-			if !strings.EqualFold(parts[0], got) {
-				return fmt.Errorf(i18n.M.UpgradeChecksumMismatchFmt, got, parts[0])
-			}
-			return nil
-		}
+	want := strings.TrimPrefix(digest, "sha256:")
+	if !strings.EqualFold(got, want) {
+		return fmt.Errorf(i18n.M.UpgradeChecksumMismatchFmt, got, want)
 	}
-	return fmt.Errorf(i18n.M.UpgradeChecksumNotFoundFmt, fileName)
-}
-
-// extractBinary pulls the "reasonix" binary from a .tar.gz or .zip archive.
-func extractBinary(data []byte, archiveName, binaryName string) ([]byte, error) {
-	if strings.HasSuffix(archiveName, ".zip") {
-		return extractFromZip(data, binaryName)
-	}
-	return extractFromTarGz(data, binaryName)
-}
-
-// extractFromTarGz extracts a named binary from a .tar.gz archive.
-func extractFromTarGz(data []byte, name string) ([]byte, error) {
-	gz, err := gzip.NewReader(bytes.NewReader(data))
-	if err != nil {
-		return nil, err
-	}
-	defer gz.Close()
-	tr := tar.NewReader(gz)
-	for {
-		h, err := tr.Next()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return nil, err
-		}
-		if h.Typeflag == tar.TypeReg && (h.Name == name || strings.HasSuffix(h.Name, "/"+name)) {
-			return io.ReadAll(tr)
-		}
-	}
-	return nil, fmt.Errorf("%q not found in archive", name)
-}
-
-// extractFromZip extracts a named binary from a .zip archive (Windows).
-func extractFromZip(data []byte, name string) ([]byte, error) {
-	r, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
-	if err != nil {
-		return nil, err
-	}
-	for _, f := range r.File {
-		if f.FileInfo().IsDir() {
-			continue
-		}
-		base := filepath.Base(f.Name)
-		if base == name {
-			rc, err := f.Open()
-			if err != nil {
-				return nil, err
-			}
-			defer rc.Close()
-			return io.ReadAll(rc)
-		}
-	}
-	return nil, fmt.Errorf("%q not found in zip archive", name)
+	return nil
 }
 
 // replaceBinary writes newBin to the running executable's path atomically.
