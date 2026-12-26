@@ -38,6 +38,7 @@ const (
 type ghRelease struct {
 	TagName    string    `json:"tag_name"`
 	Prerelease bool      `json:"prerelease"`
+	Draft      bool      `json:"draft"`
 	Assets     []ghAsset `json:"assets"`
 }
 
@@ -331,7 +332,9 @@ func releaseBelongsToCLIChannel(rel ghRelease, channel cliReleaseChannel) bool {
 	if !isCLITag(rel.TagName) || !versionBelongsToCLIChannel(rel.TagName, channel) {
 		return false
 	}
-	return !rel.Prerelease
+	// A release with push-permission API access also sees drafts; a draft is
+	// unreleased work-in-progress and must never be offered as the latest.
+	return !rel.Prerelease && !rel.Draft
 }
 
 func isHTTPSDownloadURL(raw string) bool {

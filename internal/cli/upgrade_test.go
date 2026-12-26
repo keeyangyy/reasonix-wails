@@ -155,6 +155,14 @@ func TestPickCLIRelease(t *testing.T) {
 		t.Errorf("official release selection accepted prerelease %q", got)
 	}
 
+	// Authenticated API calls also list drafts: a newer complete draft must not
+	// hide the published stable release.
+	draft := completeCLIRelease("v1.8.0", false)
+	draft.Draft = true
+	if got := pick([]ghRelease{draft, completeCLIRelease("v1.6.0", false)}, cliReleaseStable); got != "v1.6.0" {
+		t.Errorf("release selection accepted draft %q, want v1.6.0", got)
+	}
+
 	incomplete := completeCLIRelease("v1.7.0", false)
 	incomplete.Assets = incomplete.Assets[:len(incomplete.Assets)-1]
 	if got := pick([]ghRelease{incomplete, completeCLIRelease("v1.6.0", false)}, cliReleaseStable); got != "v1.6.0" {
