@@ -41,7 +41,6 @@ import (
 	"reasonix/internal/provider"
 	"reasonix/internal/provider/openai"
 	"reasonix/internal/sessiontemp"
-	"reasonix/internal/telemetry"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/spf13/pflag"
@@ -151,9 +150,6 @@ func RunWithBuildInfo(args []string, info BuildInfo) int {
 			configureCLIThemeFromConfig()
 		}
 		return doctorCommand(rest, version)
-	case "report":
-		configureCLIThemeFromConfig()
-		return reportCommand(rest)
 	case "session", "sessions", "catalogs":
 		return runSessionOrCatalogCommand(cmd, rest)
 	case "hook", "hooks":
@@ -623,12 +619,6 @@ func runAgent(args []string, version string) int {
 		}
 		resumePath = copied
 	}
-	sessionMode := cliTelemetrySessionMode(*cont, strings.TrimSpace(*resume) != "", *copySession)
-	reporter := startCLITelemetry(cfg, telemetry.Options{
-		Version: version, Interactive: false, CLIMode: "run",
-		PermissionMode: *permissionMode, SessionMode: sessionMode,
-	})
-
 	// Own the session file for the lifetime of this run so a desktop window (or
 	// another CLI) writing the same session is refused up front instead of
 	// silently double-writing. Released after the controller closes.
@@ -653,7 +643,7 @@ func runAgent(args []string, version string) int {
 	defer stop()
 	started := time.Now()
 
-	chain, err := buildRunSink(format, *printOnly, *showThinking, *metricsPath, *trajectoryPath, cfg, reporter)
+	chain, err := buildRunSink(format, *printOnly, *showThinking, *metricsPath, *trajectoryPath, cfg)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, i18n.M.ErrorPrefix, err)
 		return 1
@@ -721,7 +711,6 @@ func runAgent(args []string, version string) int {
 	reclaimCLIRecoveryBranches(ctrl.SessionDir())
 
 	runErr := ctrl.Run(ctx, prompt)
-	reporter.RecordRecovery(ctrl.DrainRecoveryMetrics())
 	completion := classifyRunCompletion(runErr)
 	if cfg != nil {
 		notify.SendEvent(newNotificationSender(), cfg.Notifications, event.Event{
@@ -876,12 +865,6 @@ func chatREPL(args []string, version string) int {
 		fmt.Printf("continuing in a session copy: %s\n", copied)
 		resumePath = copied
 	}
-	sessionMode := cliTelemetrySessionMode(*cont, resumeValue != "", *copySession)
-	reporter := startCLITelemetry(cfg, telemetry.Options{
-		Version: version, Interactive: isInteractive(), CLIMode: "tui",
-		PermissionMode: *permissionMode, SessionMode: sessionMode,
-	})
-
 	// Own the active session file for the TUI's lifetime; in-TUI switches
 	// (/resume, /switch, /new, ...) move the lease with the active path.
 	// Refusing a held resume target up front is what keeps a desktop window
@@ -913,7 +896,6 @@ func chatREPL(args []string, version string) int {
 
 	var sink event.Sink = &eventSink{ch: eventCh}
 	sink = withNotifications(sink, cfg)
-	sink = reporter.Wrap(sink)
 
 	var effortOverride *string
 	if strings.TrimSpace(*effort) != "" {
@@ -1095,22 +1077,14 @@ func chatREPL(args []string, version string) int {
 	if fm, ok := final.(chatTUI); ok {
 		reportShutdownFailure(fm.shutdownErr)
 		for _, oc := range fm.oldControllers {
-			if c, ok := oc.(*control.Controller); ok {
-				reporter.RecordRecovery(c.DrainRecoveryMetrics())
-			}
 			oc.Close()
 		}
 		if fm.ctrl != nil {
-			if c, ok := fm.ctrl.(*control.Controller); ok {
-				reporter.RecordRecovery(c.DrainRecoveryMetrics())
-			}
 			fm.ctrl.Close()
 		} else {
-			reporter.RecordRecovery(ctrl.DrainRecoveryMetrics())
 			ctrl.Close()
 		}
 	} else {
-		reporter.RecordRecovery(ctrl.DrainRecoveryMetrics())
 		ctrl.Close()
 	}
 	if runErr != nil {
@@ -2103,8 +2077,6 @@ func configCommand(args []string) int {
 		return configCompactRatioCommand(args[1:])
 	case "currency":
 		return configCurrencyCommand(args[1:])
-	case "telemetry":
-		return configTelemetryCommand(args[1:])
 	default:
 		configUsage()
 		return 2
@@ -2158,72 +2130,6 @@ func configCurrencyCommand(args []string) int {
 		return 1
 	}
 	fmt.Printf("currency = %q (display: %s, %s)\n", pricingCurrencyDisplay(mode), resolved, displayPath(path))
-	return 0
-}
-
-var (
-	cleanupCLITelemetry        = telemetry.Cleanup
-	startCLITelemetryReporter  = telemetry.Start
-	persistCLITelemetryConsent = func(mode string) error {
-		path := config.UserConfigPath()
-		if strings.TrimSpace(path) == "" {
-			return errors.New("cannot resolve config path")
-		}
-		unlock := config.LockUserConfigEdits()
-		defer unlock()
-		cfg, err := config.LoadForEditReadOnlyStrict(path)
-		if err != nil {
-			return err
-		}
-		if err := cfg.SetCLITelemetryMode(mode); err != nil {
-			return err
-		}
-		return cfg.SaveTo(path)
-	}
-)
-
-func configTelemetryCommand(args []string) int {
-	fs := flag.NewFlagSet("config telemetry", flag.ContinueOnError)
-	if code, ok := parseCommandFlags(fs, args); !ok {
-		return code
-	}
-	rest := fs.Args()
-	if len(rest) > 1 {
-		configTelemetryUsage()
-		return 2
-	}
-	if len(rest) == 0 {
-		cfg, err := config.Load()
-		if err != nil {
-			fmt.Fprintln(os.Stderr, i18n.M.ErrorPrefix, err)
-			return 1
-		}
-		fmt.Printf("cli_metrics = %q\n", cfg.CLITelemetryMode())
-		return 0
-	}
-	path := config.UserConfigPath()
-	if path == "" {
-		fmt.Fprintln(os.Stderr, i18n.M.ErrorPrefix, "cannot resolve config path")
-		return 1
-	}
-	unlock := config.LockUserConfigEdits()
-	defer unlock()
-	cfg := config.LoadForEdit(path)
-	if err := cfg.SetCLITelemetryMode(rest[0]); err != nil {
-		fmt.Fprintln(os.Stderr, i18n.M.ErrorPrefix, err)
-		return 2
-	}
-	if err := cfg.SaveTo(path); err != nil {
-		fmt.Fprintln(os.Stderr, i18n.M.ErrorPrefix, err)
-		return 1
-	}
-	if cfg.CLITelemetryMode() == "off" {
-		if err := cleanupCLITelemetry(config.ReasonixHomeDir()); err != nil {
-			fmt.Fprintln(os.Stderr, i18n.M.ErrorPrefix, "telemetry disabled, but pending metrics could not be deleted:", err)
-			return 1
-		}
-	}
-	fmt.Printf("cli_metrics = %q (%s)\n", cfg.CLITelemetryMode(), displayPath(path))
 	return 0
 }
 
@@ -2423,13 +2329,6 @@ func configUsage() {
   reasonix config reasoning-language [--local] [auto|zh|en|off]
   reasonix config compact-ratio [--local] [30..85]
   reasonix config currency [auto|CNY|USD]
-  reasonix config telemetry [auto|on|off]
-`)
-}
-
-func configTelemetryUsage() {
-	fmt.Print(`Usage:
-  reasonix config telemetry [auto|on|off]
 `)
 }
 
@@ -2437,66 +2336,6 @@ func configCompactRatioUsage() {
 	fmt.Print(`Usage:
   reasonix config compact-ratio [--local] [30..85]
 `)
-}
-
-func startCLITelemetry(cfg *config.Config, opts telemetry.Options) *telemetry.Reporter {
-	return startCLITelemetryWithIO(cfg, opts, os.Stdin, os.Stdout, os.Stderr)
-}
-
-func startCLITelemetryWithIO(cfg *config.Config, opts telemetry.Options, in io.Reader, out, errOut io.Writer) *telemetry.Reporter {
-	if cfg == nil {
-		cfg = config.Default()
-	}
-	opts.Mode = cfg.CLITelemetryMode()
-	opts.HomeDir = config.ReasonixHomeDir()
-	opts.Proxy = cfg.NetworkProxySpec()
-	opts.Language = cfg.Language
-
-	if cfg.CLITelemetryConfigured() || !telemetry.Enabled(opts.Mode, opts.Version, opts.Interactive) {
-		return startCLITelemetryReporter(opts)
-	}
-
-	fmt.Fprintln(out, i18n.M.CLITelemetryConsentNotice)
-	scanner := bufio.NewScanner(in)
-	mode := ""
-	for mode == "" {
-		answer := strings.ToLower(strings.TrimSpace(ask(scanner, out, i18n.M.CLITelemetryConsentPrompt, "Y/n")))
-		switch answer {
-		case "y", "yes", "y/n":
-			mode = "auto"
-		case "n", "no":
-			mode = "off"
-		default:
-			fmt.Fprintln(out, i18n.M.CLITelemetryConsentInvalid)
-		}
-	}
-
-	if err := persistCLITelemetryConsent(mode); err != nil {
-		fmt.Fprintf(errOut, i18n.M.CLITelemetryConsentSaveFailedFmt+"\n", err)
-		return nil
-	}
-	cfg.Telemetry.CLIMetrics = mode
-	opts.Mode = mode
-	if mode == "off" {
-		if err := cleanupCLITelemetry(opts.HomeDir); err != nil {
-			fmt.Fprintf(errOut, i18n.M.CLITelemetryConsentCleanupFailedFmt+"\n", err)
-		}
-		return nil
-	}
-	return startCLITelemetryReporter(opts)
-}
-
-func cliTelemetrySessionMode(cont, resume, copySession bool) string {
-	switch {
-	case copySession:
-		return "copy"
-	case resume:
-		return "resume"
-	case cont:
-		return "continue"
-	default:
-		return "fresh"
-	}
 }
 
 func configAutoPlanCompatibilityUsage() {
