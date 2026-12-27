@@ -144,8 +144,8 @@ func TestSummaryRequestReplaysSystemToolsAndSelectedPrefix(t *testing.T) {
 	if len(req.Tools) != 1 || req.Tools[0].Name != "echo" {
 		t.Fatalf("summary tools = %+v, want normal echo schema", req.Tools)
 	}
-	if req.MaxTokens != summaryOutputMaxTokens {
-		t.Fatalf("summary max tokens = %d, want fixed cap %d", req.MaxTokens, summaryOutputMaxTokens)
+	if want := min(summaryOutputMaxTokens, 100_000/4); req.MaxTokens != want {
+		t.Fatalf("summary max tokens = %d, want %d", req.MaxTokens, want)
 	}
 }
 

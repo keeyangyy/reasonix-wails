@@ -2,26 +2,32 @@ package agent
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"reasonix/internal/event"
 	"reasonix/internal/tool"
 )
 
-func TestPressureCompactionDoesNotCallChunkedFold(t *testing.T) {
-	prov := &extractStubProvider{failFirst: 64, reply: "digest"}
+// A pressure compaction whose single summary hits the output limit recovers
+// through the fragment path instead of dropping to a lossy truncation.
+func TestPressureCompactionUsesChunkedFallbackOnSizeFailure(t *testing.T) {
+	prov := &extractStubProvider{failFirst: 1, reply: "digest"}
 	a := agentOverForce(t, prov, foldableSessionOverForce(12))
 	if err := prepareContext(context.Background(), a, CompactionTriggerPressure); err != nil {
-		t.Fatalf("prepare = %v, want the truncation rescue instead of a chunked projection", err)
+		t.Fatalf("prepare = %v, want chunked recovery", err)
 	}
 	if degradedFold(a) {
-		t.Fatal("pressure compaction must not install a fabricated summary")
+		t.Fatal("pressure compaction must install the recovered digest, not a fabricated summary")
 	}
-	if !truncatedRescue(a) {
-		t.Fatalf("receipt = %+v, want the truncation rescue, not a chunked digest", a.sess.compactionState.LastReceipt)
+	if truncatedRescue(a) {
+		t.Fatalf("receipt = %+v, want a chunked digest, not the truncation rescue", a.sess.compactionState.LastReceipt)
 	}
-	if prov.calls > 2 {
-		t.Fatalf("provider calls = %d, want at most one summary plus one retry, not chunked/tree-reduce", prov.calls)
+	if prov.calls < 3 {
+		t.Fatalf("provider calls = %d, want the truncated attempt plus chunked recovery", prov.calls)
+	}
+	if got := latestDigest(a.sess.compactionState.Projection.Messages); !strings.Contains(got, "digest") {
+		t.Fatalf("digest = %q, want the chunked summary", got)
 	}
 }
 
