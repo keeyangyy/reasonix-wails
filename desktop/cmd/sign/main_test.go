@@ -56,7 +56,7 @@ func TestGenManifest(t *testing.T) {
 		"Reasonix-darwin-arm64.zip",
 		"Reasonix-darwin-amd64.zip",
 		"Reasonix-darwin-universal.dmg",
-		"Reasonix-windows-amd64.exe",           // updater channel: one self-updating exe
+		"Reasonix-windows-amd64-portable.exe",  // updater channel: one self-updating exe
 		"Reasonix-windows-amd64-installer.exe", // first-install convenience, not the channel
 		"Reasonix-windows-arm64.exe",
 		"Reasonix-windows-arm64-installer.exe",
@@ -99,7 +99,7 @@ func TestGenManifest(t *testing.T) {
 	if !ok {
 		t.Fatal("windows-amd64 missing")
 	}
-	wantURL := "https://github.com/keeyangyy/reasonix-wails/releases/download/desktop-v1.2.0/Reasonix-windows-amd64.exe"
+	wantURL := "https://github.com/keeyangyy/reasonix-wails/releases/download/desktop-v1.2.0/Reasonix-windows-amd64-portable.exe"
 	if win.URL != wantURL {
 		t.Fatalf("windows url = %q, want %q", win.URL, wantURL)
 	}

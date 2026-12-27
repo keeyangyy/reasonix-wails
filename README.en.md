@@ -78,7 +78,7 @@ This project, Reasonix Studio and legacy 1.x clients share the same `%APPDATA%\r
 
 Download from [this repository's Releases](https://github.com/keeyangyy/reasonix-wails/releases). Both forms are based on the same self-contained binary:
 
-- **Portable** `Reasonix-windows-amd64.exe`: download and run directly; the UI and its assets are all contained in that file — no installer, launcher, version directory or auxiliary files.
+- **Portable** `Reasonix-windows-amd64-portable.exe`: download and run directly; the UI and its assets are all contained in that file — no installer, launcher, version directory or auxiliary files.
 - **Installer** `Reasonix-windows-amd64-installer.exe`: per-user installation without administrator rights; installs the same exe into its own directory and creates shortcuts and an uninstall entry.
 
 Upgrades happen in place: download the new version → the running file is renamed aside → the new file takes its name → restart; if the replacement fails, the previous file is restored. Update metadata is served by this repository.

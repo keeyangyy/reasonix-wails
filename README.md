@@ -78,7 +78,7 @@ Reasonix Wails 是一个 Windows 桌面编码 Agent：读仓库、改文件、�
 
 从[本仓库 Releases](https://github.com/keeyangyy/reasonix-wails/releases) 下载，两种形式基于同一个自包含二进制：
 
-- **便携版** `Reasonix-windows-amd64.exe`：下载后双击即可运行；界面与资源均包含在该文件中，无需安装器、启动器、版本目录或任何附属文件。
+- **便携版** `Reasonix-windows-amd64-portable.exe`：下载后双击即可运行；界面与资源均包含在该文件中，无需安装器、启动器、版本目录或任何附属文件。
 - **安装版** `Reasonix-windows-amd64-installer.exe`：per-user 安装，无需管理员权限；将同一个 exe 安装至独立目录，并创建快捷方式与卸载项。
 
 升级在原位置完成：下载新版本 → 正在运行的旧文件改名让位 → 新文件顶替该名称 → 重启；替换失败时回滚至旧文件。更新元数据由本仓库提供。

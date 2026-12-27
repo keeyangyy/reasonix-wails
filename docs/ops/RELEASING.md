@@ -8,8 +8,8 @@ CLI multi-platform matrix and no R2/CDN mirror.
 
 | Asset | Notes |
 | --- | --- |
-| `Reasonix-windows-amd64.exe` | Portable, self-updating build — the artifact clients download |
-| `Reasonix-windows-amd64.exe.minisig` | Minisign signature for the updater artifact |
+| `Reasonix-windows-amd64-portable.exe` | Portable, self-updating build — the artifact clients download |
+| `Reasonix-windows-amd64-portable.exe.minisig` | Minisign signature for the updater artifact |
 | `Reasonix-windows-amd64-installer.exe` | NSIS installer: first install, shortcuts and uninstall entry |
 | `reasonix-cli-windows-amd64.exe` | Standalone CLI, same version stamp |
 | `latest.json` | Update manifest for this exact tag |

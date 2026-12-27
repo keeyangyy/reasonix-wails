@@ -199,7 +199,7 @@ test("Release reuses main-push CI and publishes only a complete draft release", 
 
   const publish = windows.indexOf('gh release edit "$RELEASE_TAG" --draft=false');
   const binaries = windows.indexOf('gh release upload "$RELEASE_TAG" "dist/$' + '{exe_asset}"');
-  const signature = windows.indexOf('dist/Reasonix-windows-amd64.exe.minisig');
+  const signature = windows.indexOf('dist/Reasonix-windows-amd64-portable.exe.minisig');
   const immutableManifest = windows.indexOf('gh release upload "$RELEASE_TAG" manifest-input/latest.json');
   const catalog = windows.indexOf('mv catalog/versions.json.new catalog/versions.json');
   const anchorBackup = windows.indexOf('gh release upload wails-latest catalog/versions.json.backup --clobber');

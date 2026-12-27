@@ -4,7 +4,7 @@
 
 ## 分发形态
 
-- **便携版**：`Reasonix-windows-amd64.exe`，UI 与资源全在文件内，不再产出 portable zip。
+- **便携版**：`Reasonix-windows-amd64-portable.exe`，UI 与资源全在文件内，不再产出 portable zip。
 - **安装版**：NSIS 只做首装，把同一个 exe 放进独立目录、建快捷方式与卸载项，不再铺版本目录。
 - **CLI**：`reasonix-cli-windows-amd64.exe`，同一版本戳。
 

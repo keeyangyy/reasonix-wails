@@ -30,8 +30,8 @@
 
 ## 产物
 
-- `Reasonix-windows-amd64.exe`（便携、自更新）
-- `Reasonix-windows-amd64.exe.minisig`
+- `Reasonix-windows-amd64-portable.exe`（便携、自更新）
+- `Reasonix-windows-amd64-portable.exe.minisig`
 - `Reasonix-windows-amd64-installer.exe`
 - `reasonix-cli-windows-amd64.exe`
 - `latest.json`
