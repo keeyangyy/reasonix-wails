@@ -216,11 +216,22 @@ jobs:
             exit 1
           fi
           ASSETS="$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')"
+          portable_exe=""
+          for candidate in Reasonix-windows-amd64-portable.exe Reasonix-windows-amd64.exe; do
+            if grep -Fxq "$candidate" <<< "$ASSETS"; then
+              portable_exe="$candidate"
+              break
+            fi
+          done
+          if [ -z "$portable_exe" ]; then
+            echo "::error::Published release $RELEASE_TAG is missing required asset: portable exe"
+            exit 1
+          fi
           for asset in \
-            Reasonix-windows-amd64-portable.exe \
+            "$portable_exe" \
+            "${portable_exe}.minisig" \
             Reasonix-windows-amd64-installer.exe \
             reasonix-cli-windows-amd64.exe \
-            Reasonix-windows-amd64-portable.exe.minisig \
             latest.json; do
             if ! grep -Fxq "$asset" <<< "$ASSETS"; then
               echo "::error::Published release $RELEASE_TAG is missing required asset: $asset"

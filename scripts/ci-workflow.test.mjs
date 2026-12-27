@@ -311,3 +311,10 @@ esac
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("Windows packager output name matches the release upload asset", () => {
+  const packager = readFileSync(new URL("../scripts/package-windows-desktop.sh", import.meta.url), "utf8");
+  const windows = workflow("build-release-windows");
+  assert.match(packager, /dist_exe="\$DIST\/\$\{APPNAME\}-windows-\$\{arch\}-portable\.exe"/);
+  assert.match(windows, /exe_asset="Reasonix-windows-amd64-portable\.exe"/);
+});

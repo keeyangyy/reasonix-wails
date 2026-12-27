@@ -5,7 +5,7 @@
 #
 # Output lands in <repo>/dist/ with stable, platform-keyed names that
 # desktop/cmd/sign's `manifest` subcommand maps back to update.PlatformKey:
-#   Windows: Reasonix-windows-<arch>.exe                 (single-exe updater channel)
+#   Windows: Reasonix-windows-<arch>-portable.exe         (single-exe updater channel)
 #            Reasonix-windows-<arch>-installer.exe       (NSIS per-user first install)
 #
 # The portable release is one self-contained exe: the desktop binary under its
