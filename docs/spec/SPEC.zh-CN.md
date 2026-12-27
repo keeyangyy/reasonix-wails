@@ -164,14 +164,17 @@ transcript，仅在唯一自动阈值被跨越时安装 provider 可见的短 **
   若已解除压力则不调摘要模型；否则将连续旧前缀摘要，并仅原样保留最近
   **16%** 窗口，边界不拆分 assistant tool-call/tool-result 组。
 - 摘要请求复用原 system、选中消息前缀和普通请求的 tools schema，只在最后追加
-  user compaction instruction，以复用 provider KV Cache。输出上限为 **8192 tokens**，
+  user compaction instruction，以复用 provider KV Cache。输出上限为 **32768 tokens**，
   前缀规划另在其下预留窗口的 **5%**（至少 256 tokens）作为估算余量。
   pressure 最多两次成功摘要，overflow 最多一次摘要且原请求最多重试一次。
+  摘要尺寸失败（截断、超预算或 provider 超窗）时，自动与手动压缩都会先走
+  分片/树归并恢复；分片恢复仍失败时，低于硬上限的 pressure 压缩保留当前投影，
+  手动压缩返回错误，只有 overflow 或达到硬上限才进入截断救援。
   overflow 救援可折叠当前 turn 已完成的轮次，最新两轮原样保留。
 - 每次摘要回复（成功或 provider 超窗）都把真实 prompt 数回灌估算器。摘要请求
   本身被 provider 拒绝时，先按修正后的估算重新规划更小前缀（最多两次），再以
-  有界转录形式发送一次（工具结果截到 2000 字符、不带 tools schema）；手动压缩
-  随后可走分片路径。自动尝试失败后，同一 turn 内暂停重试，直到视图较该次尝试
+  有界转录形式发送一次（工具结果截到 2000 字符、不带 tools schema）；自动与手动
+  压缩随后都可走分片路径。自动尝试失败后，同一 turn 内暂停重试，直到视图较该次尝试
   再增长窗口的 5%，因此单个 turn 的重试次数有界。
 - 候选必须严格小于被替换请求。摘要 timeout/error/空输出/token cap 都不会伪造
   机械 digest；硬上限以下沿用最近的持久投影。硬上限或 overflow 下摘要无法形成时，

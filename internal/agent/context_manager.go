@@ -41,8 +41,9 @@ type ContextPreparePolicy struct {
 	// old post-turn shim directly. Production Prepare estimates the current view
 	// from its calibrated final request shape.
 	ObservedInputTokens int
-	// AllowChunkedFallback enables fragment/tree-reduce recovery after a single
-	// summary fails. Ordinary pressure/overflow leave this false.
+	// AllowChunkedFallback explicitly enables fragment/tree-reduce recovery
+	// after a single summary fails; automatic pressure/overflow compaction also
+	// enables it.
 	AllowChunkedFallback bool
 }
 
@@ -198,11 +199,12 @@ func (m ContextManager) foldContext(ctx context.Context, prepared PreparedContex
 	a := m.agent
 	maxSummaries := maxSummariesFor(policy, est >= hard)
 	ladder := newSummaryLadder(maxSummaries)
+	allowChunked := policy.AllowChunkedFallback || policy.Trigger != CompactionTriggerManual
 	result := prepared
 	for ladder.next() {
 		mustFree := policy.Trigger == CompactionTriggerOverflow || result.InputTokens >= hard
 		outcome, err := a.compactToProjectionLocked(ctx, policy.Trigger, policy.Instructions,
-			ladder.request(forceFold, mustFree, policy.AllowChunkedFallback))
+			ladder.request(forceFold, mustFree, allowChunked))
 		if err != nil {
 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 				return PreparedContext{}, err

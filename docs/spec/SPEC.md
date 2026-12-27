@@ -281,17 +281,23 @@ when the sole automatic threshold is crossed.
 - The summary request replays the original system message, the selected message
   prefix, and the ordinary request's tool schemas, then appends one final user
   compaction instruction. This shape can reuse provider KV cache. Output is capped
-  at **8192 tokens**, and prefix planning keeps **5%** of the window (at least 256
+  at **32768 tokens**, and prefix planning keeps **5%** of the window (at least 256
   tokens) below that cap as estimator headroom. A pressure run may make one
   additional convergence summary (at most two successful summaries total);
   overflow makes at most one summary and retries the original request at most
-  once after projection-version progress. An overflow rescue may also fold the
-  active turn's completed rounds, keeping its newest two rounds verbatim.
+  once after projection-version progress. A summary size failure (truncation,
+  over-budget or provider overflow) falls back to fragment/tree-reduce recovery
+  for automatic and manual compactions alike. When fragment recovery also fails,
+  a pressure compaction below the hard ceiling keeps the current projection, a
+  manual compaction returns the error, and only overflow or the hard ceiling
+  enters the truncation rescue.
+  An overflow rescue may also fold the active turn's completed rounds, keeping
+  its newest two rounds verbatim.
 - Every summary reply, success or provider overflow, feeds its real prompt count
   back into the estimator. When the provider rejects the summary request itself,
   the fold is re-planned on the corrected estimate (at most twice), then sent once
   as a bounded transcript (tool results cut to 2000 characters, no tool schemas);
-  a manual compact may then take the fragment path. A failed automatic attempt
+  automatic and manual compactions may then take the fragment path. A failed automatic attempt
   backs off further attempts on the same turn until the view has grown by 5% of
   the window since that attempt, which bounds the retries one turn can pay.
 - A checkpoint must be strictly smaller than the replaced full request. Summary
