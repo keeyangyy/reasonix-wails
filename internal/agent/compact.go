@@ -18,12 +18,12 @@ import (
 // until compactRatio of the window is crossed, then pressure-time tool pruning
 // and up to two cache-aligned summary checkpoints restore headroom.
 const (
-	defaultCompactRatio    = 0.80 // sole automatic maintenance trigger (new configs)
-	recentTailBudgetRatio  = 0.16 // recent verbatim tail as a fraction of the window
-	summaryOutputMaxTokens = 8192 // max digest output; further clipped by remaining candidate space
+	defaultCompactRatio    = 0.80  // sole automatic maintenance trigger (new configs)
+	recentTailBudgetRatio  = 0.16  // recent verbatim tail as a fraction of the window
+	summaryOutputMaxTokens = 32768 // max digest output; further clipped by remaining candidate space
 
 	// summaryReasoningMaxBytes clamps a surfaced reasoning-only summary
-	// (~8k tokens of bytes), matching the summaryOutputMaxTokens envelope.
+	// (~8k tokens of bytes); the digest budget also covers reasoning tokens.
 	summaryReasoningMaxBytes = 32768
 
 	minRecentKeep         = 2    // never keep fewer recent messages than this
@@ -79,7 +79,7 @@ Rules: be terse — bullet points and fragments, not prose. Preserve identifiers
 // configured compact_ratio.
 func (a *Agent) compact(ctx context.Context, trigger, instructions string, force bool) error {
 	_, err := a.compactToProjectionWithChunked(ctx, trigger, instructions, foldRequest{
-		force: force, allowChunked: trigger == CompactionTriggerManual,
+		force: force, allowChunked: true,
 	})
 	return err
 }
