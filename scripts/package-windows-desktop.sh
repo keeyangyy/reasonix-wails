@@ -112,7 +112,7 @@ installer=$(ls -1 "$BIN_DIR"/*installer*.exe 2>/dev/null | head -n 1)
 
 mkdir -p "$DIST"
 dist_installer="$DIST/${APPNAME}-windows-${arch}-installer.exe"
-dist_exe="$DIST/${APPNAME}-windows-${arch}.exe"
+dist_exe="$DIST/${APPNAME}-windows-${arch}-portable.exe"
 cp "$installer" "$dist_installer"
 
 # Portable release is one executable: the desktop binary under its product

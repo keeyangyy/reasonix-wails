@@ -18,7 +18,7 @@ func TestVerifyWindowsPortableSingleExeLayout(t *testing.T) {
 
 	// A plausible desktop build: PE magic and a size above the sanity floor.
 	dir := t.TempDir()
-	good := filepath.Join(dir, "Reasonix-windows-amd64.exe")
+	good := filepath.Join(dir, "Reasonix-windows-amd64-portable.exe")
 	body := make([]byte, 11<<20)
 	body[0], body[1] = 'M', 'Z'
 	if err := os.WriteFile(good, body, 0o755); err != nil {
@@ -30,7 +30,7 @@ func TestVerifyWindowsPortableSingleExeLayout(t *testing.T) {
 
 	// The old versioned tree must be rejected.
 	tree := t.TempDir()
-	treeExe := filepath.Join(tree, "Reasonix-windows-amd64.exe")
+	treeExe := filepath.Join(tree, "Reasonix-windows-amd64-portable.exe")
 	if err := os.WriteFile(treeExe, body, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestVerifyWindowsPortableSingleExeLayout(t *testing.T) {
 	}
 
 	// A text stub is not a packaged build.
-	stub := filepath.Join(t.TempDir(), "Reasonix-windows-amd64.exe")
+	stub := filepath.Join(t.TempDir(), "Reasonix-windows-amd64-portable.exe")
 	if err := os.WriteFile(stub, []byte("not a build"), 0o755); err != nil {
 		t.Fatal(err)
 	}

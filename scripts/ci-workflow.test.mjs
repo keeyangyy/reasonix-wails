@@ -199,7 +199,7 @@ test("Release reuses main-push CI and publishes only a complete draft release", 
 
   const publish = windows.indexOf('gh release edit "$RELEASE_TAG" --draft=false');
   const binaries = windows.indexOf('gh release upload "$RELEASE_TAG" "dist/$' + '{exe_asset}"');
-  const signature = windows.indexOf('dist/Reasonix-windows-amd64.exe.minisig');
+  const signature = windows.indexOf('dist/Reasonix-windows-amd64-portable.exe.minisig');
   const immutableManifest = windows.indexOf('gh release upload "$RELEASE_TAG" manifest-input/latest.json');
   const catalog = windows.indexOf('mv catalog/versions.json.new catalog/versions.json');
   const anchorBackup = windows.indexOf('gh release upload wails-latest catalog/versions.json.backup --clobber');
@@ -310,4 +310,11 @@ esac
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("Windows packager output name matches the release upload asset", () => {
+  const packager = readFileSync(new URL("../scripts/package-windows-desktop.sh", import.meta.url), "utf8");
+  const windows = workflow("build-release-windows");
+  assert.match(packager, /dist_exe="\$DIST\/\$\{APPNAME\}-windows-\$\{arch\}-portable\.exe"/);
+  assert.match(windows, /exe_asset="Reasonix-windows-amd64-portable\.exe"/);
 });
