@@ -305,7 +305,7 @@ func (a *App) recordDiagnosticMetricCount(signal, bucket string, count int) {
 	}
 	m := a.metrics.Load()
 	if m == nil {
-		m = newMetricsAggregator(config.MemoryUserDir())
+		m = newMetricsAggregator(config.WailsStateDir())
 	}
 	m.add(signal, metricBucket(bucket), count)
 	m.persist()
@@ -632,7 +632,7 @@ func (a *App) flushMetrics() {
 	if version == "dev" {
 		return
 	}
-	path := filepath.Join(config.MemoryUserDir(), metricsPendingFile)
+	path := filepath.Join(config.WailsStateDir(), metricsPendingFile)
 	temp := path + ".sending"
 	metricsPendingMu.Lock()
 	if os.Rename(path, temp) != nil {

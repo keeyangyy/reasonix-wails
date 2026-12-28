@@ -462,7 +462,7 @@ func (a *App) startup(ctx context.Context) {
 	})
 
 	if cfg, err := config.Load(); err == nil && version != "dev" {
-		a.metrics.Store(newMetricsAggregator(config.MemoryUserDir()))
+		a.metrics.Store(newMetricsAggregator(config.WailsStateDir()))
 		a.recordSettingsMetricsSnapshot(cfg)
 	}
 	a.recordPreviousRunDiagnostics()

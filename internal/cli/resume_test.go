@@ -509,7 +509,10 @@ func TestResumeEntriesIncludeOtherProjects(t *testing.T) {
 	if err := os.MkdirAll(otherDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(config.ReasonixHomeDir(), "desktop-projects.json"),
+	if err := os.MkdirAll(config.WailsStateDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(config.WailsStateDir(), "desktop-projects.json"),
 		[]byte(`{"projects":[{"root":`+strconv.Quote(filepath.ToSlash(otherRoot))+`}]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}

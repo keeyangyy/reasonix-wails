@@ -14,7 +14,7 @@ import (
 func TestReadLastRepairAcceptsLegacyTransactionWithoutJournalFields(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	target := filepath.Join(home, "desktop-window.json")
+	target := wailsTestPath(t, home, "desktop-window.json")
 	previous := target + ".reasonix-rebuild-20260729T000000Z"
 	legacy := map[string]any{
 		"schemaVersion": 1,
@@ -46,7 +46,7 @@ func TestReadLastRepairAcceptsLegacyTransactionWithoutJournalFields(t *testing.T
 func TestReadLastRepairRejectsPendingOnlyJournalFields(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	target := filepath.Join(home, "desktop-window.json")
+	target := wailsTestPath(t, home, "desktop-window.json")
 	tx := newRepairTransaction(time.Now())
 	tx.PreparedLastRepairStateID = strings.Repeat("a", 64)
 	tx.Changes = []RepairChange{{
@@ -80,7 +80,7 @@ func TestReadLastRepairRejectsPendingOnlyJournalFields(t *testing.T) {
 func TestUndoLastRepairKeepsBackupUntilProgressPersisted(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	windowPath := filepath.Join(home, "desktop-window.json")
+	windowPath := wailsTestPath(t, home, "desktop-window.json")
 	quarantine := windowPath + ".reasonix-rebuild-20260714T000000Z"
 	// Simulate a crash after the restore copy but before markUndone: the
 	// target already holds the restored bytes, the backup still exists, and
@@ -116,9 +116,9 @@ func TestUndoLastRepairKeepsBackupUntilProgressPersisted(t *testing.T) {
 func TestUndoLastRepairRejectsTransactionReplacedWhileWaitingForLock(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	windowPath := filepath.Join(home, "desktop-window.json")
+	windowPath := wailsTestPath(t, home, "desktop-window.json")
 	windowBackup := windowPath + ".reasonix-rebuild-20260729T000000Z"
-	tabsPath := filepath.Join(home, "desktop-tabs.json")
+	tabsPath := wailsTestPath(t, home, "desktop-tabs.json")
 	tabsBackup := tabsPath + ".reasonix-rebuild-20260729T000001Z"
 	for path, body := range map[string]string{
 		windowPath:   "current-window",
@@ -173,7 +173,7 @@ func TestUndoLastRepairRejectsTransactionReplacedWhileWaitingForLock(t *testing.
 func TestUndoLastRepairRejectsLegacyBackupWithoutStateIdentity(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	windowPath := filepath.Join(home, "desktop-window.json")
+	windowPath := wailsTestPath(t, home, "desktop-window.json")
 	backup := windowPath + ".reasonix-rebuild-20260729T000000Z"
 	if err := os.WriteFile(windowPath, []byte("current-window"), 0o600); err != nil {
 		t.Fatal(err)
@@ -206,7 +206,7 @@ func TestUndoLastRepairRejectsLegacyBackupWithoutStateIdentity(t *testing.T) {
 func TestUndoLastRepairRejectsBytesDifferentFromVerifiedBackup(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	windowPath := filepath.Join(home, "desktop-window.json")
+	windowPath := wailsTestPath(t, home, "desktop-window.json")
 	quarantine := windowPath + ".reasonix-rebuild-20260714T000000Z"
 	if err := os.WriteFile(windowPath, []byte("current-window"), 0o600); err != nil {
 		t.Fatal(err)
@@ -444,7 +444,7 @@ func TestUndoLastRepairResumesAfterPartialFailure(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
 	configPath := config.UserConfigPath()
-	windowPath := filepath.Join(home, "desktop-window.json")
+	windowPath := wailsTestPath(t, home, "desktop-window.json")
 	windowQuarantine := windowPath + ".reasonix-rebuild-20260714T000000Z"
 	restoreBackup := filepath.Join(home, "repair", "restore-backups", "repair-1.toml")
 	if err := os.MkdirAll(filepath.Dir(restoreBackup), 0o700); err != nil {

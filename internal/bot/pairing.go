@@ -63,7 +63,7 @@ func NormalizePairingConfig(cfg PairingConfig) PairingConfig {
 }
 
 func PairingStorePath() string {
-	dir := config.MemoryUserDir()
+	dir := config.WailsStateDir()
 	if strings.TrimSpace(dir) == "" {
 		return ""
 	}

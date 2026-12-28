@@ -18,7 +18,7 @@ type DesktopZoomFactor struct {
 }
 
 func zoomFactorPath() string {
-	return filepath.Join(config.MemoryUserDir(), "desktop-zoom.json")
+	return filepath.Join(config.WailsStateDir(), "desktop-zoom.json")
 }
 
 func initialDesktopZoomFactor() float64 {

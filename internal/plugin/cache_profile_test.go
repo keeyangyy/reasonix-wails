@@ -49,7 +49,7 @@ func TestProfileCacheIsolation(t *testing.T) {
 		t.Fatalf("save enhanced: %v", err)
 	}
 
-	files, err := filepath.Glob(filepath.Join(dir, "mcp", "my-server*"))
+	files, err := filepath.Glob(filepath.Join(dir, "wails", "mcp", "my-server*"))
 	if err != nil {
 		t.Fatal(err)
 	}

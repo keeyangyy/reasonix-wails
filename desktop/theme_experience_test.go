@@ -58,7 +58,7 @@ func TestMigrateV1BaseActiveIDToBaseStyle(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
 	// Write v1 state with base style as activeThemeId.
-	statePath := filepath.Join(config.MemoryUserDir(), themeStateFileName)
+	statePath := filepath.Join(config.WailsStateDir(), themeStateFileName)
 	if err := os.MkdirAll(filepath.Dir(statePath), 0o755); err != nil {
 		t.Fatal(err)
 	}

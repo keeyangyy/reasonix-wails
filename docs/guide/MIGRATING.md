@@ -95,7 +95,10 @@ SQLite. An older Desktop cannot read that SQLite-only state directly: existing
 session metadata may recover titles, but creation times and automatic-title
 stages are not guaranteed. The migration never deletes the legacy files or
 changes project-owned `.reasonix` assets. Running old and new Desktop versions
-concurrently against the same workspace is not supported.
+concurrently against the same workspace is not supported. In the Wails line,
+desktop metadata lives under `<state root>/wails/`; see the Wails-owned data
+roots and upgrade steps in [Configuration paths](CONFIG_PATHS.md) before carrying
+legacy global topic files across that root change.
 
 ## Context Engine v2 upgrade
 

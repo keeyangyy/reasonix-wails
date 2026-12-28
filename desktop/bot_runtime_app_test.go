@@ -231,7 +231,7 @@ func TestDesktopBotRuntimeConfigLoadsAllSavedCredentialsAfterRestart(t *testing.
 	if err := os.WriteFile(config.UserCredentialsPath(), []byte("FEISHU_BOT_APP_SECRET=feishu-secret\nLARK_BOT_APP_SECRET=lark-secret\n"), 0o600); err != nil {
 		t.Fatalf("write credentials: %v", err)
 	}
-	weixinAccountPath := filepath.Join(config.MemoryUserDir(), "weixin", "accounts", "weixin-account.json")
+	weixinAccountPath := filepath.Join(config.WailsStateDir(), "weixin", "accounts", "weixin-account.json")
 	if err := os.MkdirAll(filepath.Dir(weixinAccountPath), 0o700); err != nil {
 		t.Fatalf("create weixin account dir: %v", err)
 	}

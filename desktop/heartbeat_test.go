@@ -17,7 +17,7 @@ import (
 func TestHeartbeatConfigPathUsesReasonixUserStateDir(t *testing.T) {
 	isolateDesktopUserDirs(t)
 	engine := &HeartbeatEngine{}
-	want := filepath.Join(config.MemoryUserDir(), "heartbeat-tasks.json")
+	want := filepath.Join(config.WailsStateDir(), "heartbeat-tasks.json")
 
 	if got := engine.configPath(); got != want {
 		t.Fatalf("configPath = %q, want %q", got, want)

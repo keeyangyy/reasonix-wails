@@ -115,7 +115,7 @@ type webView2RecoveryJournal struct {
 
 func newWebView2RecoveryJournal() webView2RecoveryJournal {
 	return webView2RecoveryJournal{
-		path: filepath.Join(config.MemoryUserDir(), "diagnostics", "webview2-recovery.jsonl"),
+		path: filepath.Join(config.WailsStateDir(), "diagnostics", "webview2-recovery.jsonl"),
 		now:  func() time.Time { return time.Now().UTC() },
 	}
 }

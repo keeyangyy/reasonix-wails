@@ -144,9 +144,8 @@ func bwrapProtectedWriteArgs(spec Spec, writeRoots []string) []string {
 		seen[root] = true
 		out = append(out, "--ro-bind", root, root)
 	}
-	stateRoot := singleProtectedStateRoot(protected)
 	for _, abs := range writeRoots {
-		if stateRoot != "" && IsProtectedWritePath(abs, stateRoot) {
+		if isProtectedWritePathForRoots(abs, protected) {
 			continue
 		}
 		for _, prot := range protected {

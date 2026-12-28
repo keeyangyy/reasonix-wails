@@ -153,7 +153,7 @@ func newHeartbeatEngine(app *App) *HeartbeatEngine {
 
 // configPath returns the JSON file path.
 func (e *HeartbeatEngine) configPath() string {
-	dir := config.MemoryUserDir()
+	dir := config.WailsStateDir()
 	if dir == "" {
 		dir = "."
 	}

@@ -27,7 +27,7 @@ type heartbeatRunHistorySidecar struct {
 }
 
 func (e *HeartbeatEngine) runHistoryPath() string {
-	dir := config.MemoryUserDir()
+	dir := config.WailsStateDir()
 	if dir == "" {
 		dir = "."
 	}

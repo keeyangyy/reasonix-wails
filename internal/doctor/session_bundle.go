@@ -340,7 +340,11 @@ func sessionBundleSearchDirs() []string {
 	if cwd, err := os.Getwd(); err == nil {
 		add(config.ProjectSessionDir(cwd))
 	}
-	if root := config.MemoryUserDir(); root != "" {
+	for _, root := range []string{config.WailsStateDir(), config.MemoryUserDir()} {
+		if root == "" {
+			continue
+		}
+		add(filepath.Join(root, "sessions"))
 		projects := filepath.Join(root, "projects")
 		_ = filepath.WalkDir(projects, func(path string, d os.DirEntry, err error) error {
 			if err != nil || !d.IsDir() {

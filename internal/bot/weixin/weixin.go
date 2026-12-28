@@ -243,7 +243,7 @@ func (a *adapter) setContextToken(chatID, token string) {
 }
 
 func (a *adapter) tokenStorePath() string {
-	root := config.MemoryUserDir()
+	root := config.WailsStateDir()
 	if root == "" {
 		return ""
 	}

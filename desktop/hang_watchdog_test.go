@@ -101,10 +101,10 @@ func TestWatchdogResetsHeartbeatAfterSleepGap(t *testing.T) {
 func TestRecordMainThreadHangWritesPendingReportAndMetrics(t *testing.T) {
 	t.Cleanup(func() {
 		removeAllPendingCrashes()
-		os.Remove(filepath.Join(config.MemoryUserDir(), metricsPendingFile))
+		os.Remove(filepath.Join(config.WailsStateDir(), metricsPendingFile))
 	})
 	app := NewApp()
-	app.metrics.Store(newMetricsAggregator(config.MemoryUserDir()))
+	app.metrics.Store(newMetricsAggregator(config.WailsStateDir()))
 
 	last := time.Now().Add(-20 * time.Second)
 	app.recordMainThreadHang(20*time.Second, last, time.Now())
@@ -117,7 +117,7 @@ func TestRecordMainThreadHangWritesPendingReportAndMetrics(t *testing.T) {
 	if r.Kind != "performance" || r.Source != "native.watchdog" || r.Label != wantLabel {
 		t.Fatalf("pending report = %+v", r)
 	}
-	c := readCounters(filepath.Join(config.MemoryUserDir(), metricsPendingFile))
+	c := readCounters(filepath.Join(config.WailsStateDir(), metricsPendingFile))
 	metricBucket := mainThreadMetricBucket()
 	if got := c["desktop_hang"][metricBucket]; got != 1 {
 		t.Fatalf("desktop_hang/%s = %d, want 1", metricBucket, got)

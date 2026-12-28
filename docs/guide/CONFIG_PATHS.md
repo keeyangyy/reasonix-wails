@@ -26,6 +26,28 @@ provider credentials: those remain under `REASONIX_HOME`. If an older build wrot
 provider keys to `REASONIX_STATE_HOME/.env`, Reasonix imports those keys
 non-destructively when `<Reasonix home>/.env` is missing them.
 
+## Wails-owned data roots
+
+This repository is the Wails line: it shares configuration, credentials, rules, skills, plugins, hooks and MCP under `<Reasonix home>` with Reasonix Studio, and shared memory and themes under `<state root>`, while sessions and their derived state live under `<state root>/wails/` and cache indexes under `<cache root>/wails/` so the two lines never read each other's differently formatted sessions.
+
+- Shared under `<Reasonix home>`: `config.toml`, `.env`, `commands/`, `skills/`, `plugins/`, `settings.json`, `mcp-*`, `remote/`.
+- Shared under `<state root>`: `memory/`, `projects/<slug>/memory/`, `themes/`.
+- `<state root>/wails/`: `sessions/`, `archive/`, `desktop-*.json`, `global/`, `stats/`, `logs/`, `heartbeat-tasks.json`, `weixin/`, `bot/`, `crash-fatal/`, `diagnostics/`, and other Wails-owned state. The global workspace folder stays at `<Reasonix home>/global-workspace` so its session slug remains stable; its sessions live under `<state root>/wails/projects/<slug>/sessions/`.
+- `<cache root>/wails/`: `session-catalog/`, `history-search/`, `usage-catalog/`, `task-catalog/`, `environment/`, `mcp/`, `model-capabilities-*.json`, `updates/`, and other Wails-owned caches.
+- Cross-process locks `workspace-leases/` and `repair-mutation-locks/` stay in the OS user cache directory under `reasonix/` (they ignore `REASONIX_CACHE_HOME`); `worktrees/` defaults to `reasonix/worktrees` in the OS cache on Windows and `<state root>/worktrees` on macOS/Linux (following state directory overrides). They do not move with Wails private data.
+
+`<state root>` defaults to `<Reasonix home>`; it only differs when `REASONIX_STATE_HOME` is set. When `REASONIX_HOME` isolates a run, the `wails` subdirectory stays inside that isolated directory.
+
+### Migrating from a pre-isolation Wails build
+
+Older Wails builds wrote their state directly under `<state root>` and `<cache root>`. Before upgrading to a build with these isolated roots, quit Wails (Studio may keep running; never move Studio data), then:
+
+1. Back up `<Reasonix home>` and `<state root>` (if different) to a separate backup directory; handle only Wails-owned files, never move the shared root as a whole.
+2. Identify Wails sessions under `<state root>/projects/<slug>/sessions/`: a session whose `.events.jsonl` first line has `schema_version: 2`, or whose `.jsonl.meta` contains `log_schema: 2` or `head_id`, belongs to the Wails line. Sessions without those markers are not automatically Studio sessions: older Wails builds also wrote schema 1 logs, and schema 1 metadata has no `head_id` or `log_schema`. List schema 1 or unmarked sessions as candidates and confirm their ownership with the user before migrating; if ownership cannot be determined, leave them in place for explicit confirmation instead of assuming they are Studio data. Move every same-stem file/directory of each confirmed Wails session (`.jsonl`, `.jsonl.meta`, `.outputs/`, `.ckpt/`, and so on) to `<state root>/wails/projects/<slug>/sessions/`; leave confirmed Studio sessions untouched; move Wails global sessions to `<state root>/wails/sessions/`. Also copy (do not move) subagent records belonging to each confirmed Wails session: in `<state root>/projects/<slug>/sessions/subagents/` (or `<state root>/sessions/subagents/` for global sessions), a `*.meta.json` whose `parentSession` equals the confirmed parent session ID owns the matching `<ref>.jsonl` and its sidecars; copy those files only for the confirmed Wails parents into the new session directory's `subagents/` folder, and leave every other subagent record untouched. The global workspace keeps its original slug; move its Wails sessions to `<state root>/wails/projects/<original slug>/sessions/`.
+3. Move/copy Wails-only state (only if present) into the matching paths under `<state root>/wails/`. Desktop files that older builds read through `desktopConfigDir()` live under `<Reasonix home>`: copy `<Reasonix home>/desktop-projects.json` to `<state root>/wails/desktop-projects.json`, and copy `<Reasonix home>/desktop-project-tree-organization.json` to `<state root>/wails/desktop-project-tree-organization.json` (this preserves project groups and manual ordering when a downgrade left them out of `desktop-projects.json`); optional `desktop-tabs.json` handling is described below. The remaining Wails-only state lives under `<state root>`: `desktop-workspace`, `desktop-workspaces.json`, `heartbeat-tasks.json` (plus `heartbeat-tasks.runs.json`), `weixin/`, `bot/pairing.json`, `crash-pending.json` and `crash-pending/`, `crash-fatal/`, `diagnostics/webview2-recovery.jsonl`, `diagnostics/crash-upload-ledger-v1.json`, `metrics-pending.json`, `desktop-theme-state.json`, `desktop-window.json`, `desktop-zoom.json`; move or copy those into the matching paths under `<state root>/wails/`. Also carry over the authoritative Topic SQLite databases into the `wails/` tree: `<state root>/desktop/topic-state-v1.sqlite` → `<state root>/wails/desktop/topic-state-v1.sqlite`, and `<state root>/projects/<slug>/desktop/topic-state-v1.sqlite` → `<state root>/wails/projects/<slug>/desktop/topic-state-v1.sqlite` (keep the project slug unchanged; a scope with only SQLite and no JSON mirror must be migrated too, or its titles/created-at state cannot be recovered). Keep the shared legacy databases at their original paths and never move or modify them, even after every process has quit — Studio still reads them from the shared paths on its next launch. Copy a consistent snapshot (e.g. with SQLite's online backup API, which includes uncheckpointed WAL data) into the `wails/` paths. `desktop-tabs.json` is not rebuilt with the old tabs: without it the new build starts with a single default Global tab and does not restore previous tabs, their order, or the active tab. To keep them, copy `<Reasonix home>/desktop-tabs.json` to `<state root>/wails/desktop-tabs.json` and update every `SessionPath` that points at a migrated session to its new `<state root>/wails/...` path. Copy legacy global topic `desktop-topic-*.json` files from `<Reasonix home>/global/` (the old `desktopConfigDir()` location, not `<state root>/global/`) to `<state root>/wails/global/` only if you want to keep them (older builds read only the shared root and will not see mirrored updates there).
+4. Never move shared `config.toml`, `.env`, `memory/`, `themes/`, `skills/`, `plugins/`, hooks, MCP state, or shared locks/worktrees; `<state root>/stats/` may stay as old history while new usage goes to `<state root>/wails/stats/`.
+5. Start the new build and verify sessions, search, shared config and memory; `history-search`, `session-catalog`, `task-catalog`, and `usage-catalog` rebuild under `<cache root>/wails/`. To roll back, quit the new Wails build and reinstall the old build: move the migrated sessions and the other Wails-only files from `<state root>/wails/` back to their original locations under `<state root>`; restore the desktop files that older builds read via `desktopConfigDir()` (`desktop-projects.json`, `desktop-tabs.json`, and `desktop-project-tree-organization.json`) to `<Reasonix home>`, not `<state root>`; and remove the copied `subagents/` records from the new session directories (the originals were never moved). The backup from step 1 is a separate backup directory, not a restore target. For the shared Topic SQLite databases, keep the shared legacy databases and both backups intact; do not overwrite the shared databases with the `wails/` snapshots, because Studio may have written records since migration. Stop every process using those databases first, then merge only the Wails metadata you need to recover (or discard the `wails/` copies if the old build can use the shared legacy state as-is).
+
 ## What Lives There
 
 | Data | Path |
@@ -37,15 +59,15 @@ non-destructively when `<Reasonix home>/.env` is missing them.
 | Global skills | `<Reasonix home>/skills/` |
 | Global hooks | `<Reasonix home>/settings.json` |
 | Remote-SSH managed known_hosts | `<Reasonix home>/remote/known_hosts` |
-| Sessions | `<state root>/sessions/` |
-| Archives | `<state root>/archive/` |
+| Sessions | `<state root>/wails/sessions/` |
+| Archives | `<state root>/wails/archive/` |
 | Memory | `<state root>/memory/` and `<state root>/projects/` |
-| Global Desktop topic metadata | `<state root>/desktop/topic-state-v1.sqlite` |
-| Project Desktop topic metadata | `<state root>/projects/<workspace slug>/desktop/topic-state-v1.sqlite` |
-| Disposable session catalog | `<cache root>/session-catalog/v6.sqlite` |
-| Disposable history search catalog | `<cache root>/history-search/v1.sqlite` |
-| Disposable usage catalog | `<cache root>/usage-catalog/v1.sqlite` |
-| Disposable task catalog | `<cache root>/task-catalog/v1.sqlite` |
+| Global Desktop topic metadata | `<state root>/wails/desktop/topic-state-v1.sqlite` |
+| Project Desktop topic metadata | `<state root>/wails/projects/<workspace slug>/desktop/topic-state-v1.sqlite` |
+| Disposable session catalog | `<cache root>/wails/session-catalog/v8.sqlite` |
+| Disposable history search catalog | `<cache root>/wails/history-search/v1.sqlite` |
+| Disposable usage catalog | `<cache root>/wails/usage-catalog/v1.sqlite` |
+| Disposable task catalog | `<cache root>/wails/task-catalog/v1.sqlite` |
 
 `<state root>` defaults to `<Reasonix home>`. It only differs when
 `REASONIX_STATE_HOME` is set.
@@ -56,7 +78,11 @@ legacy `desktop-topic-*.json` files from a project's `.reasonix/` directory (or
 the global Reasonix directory). A scope with legacy files continues mirroring
 them for downgrade compatibility; a fresh scope does not create them. Legacy
 files are retained, and project-local settings, skills, commands, attachments,
-and `reasonix.toml` are unaffected.
+and `reasonix.toml` are unaffected. In this Wails line the desktop metadata lives
+under `<state root>/wails/`: legacy global files are read and mirrored only at
+`<state root>/wails/global/`, files left in the shared `<Reasonix home>/global/`
+are not imported automatically (copy them per the upgrade steps above), and older
+builds do not see mirrored updates under `wails/`.
 
 The session catalog is a rebuildable query projection, not user data. Session
 JSONL, event logs, metadata sidecars, and `desktop-projects.json` remain

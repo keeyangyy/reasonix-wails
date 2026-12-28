@@ -413,10 +413,10 @@ func UserCredentialsPath() string {
 }
 
 // ArchiveDir is where compacted conversation history is archived for
-// traceability (one timestamped .jsonl per compaction). Empty if the user state
-// directory cannot be resolved, in which case archiving is skipped.
+// traceability (one timestamped .jsonl per compaction). Empty if the Wails
+// state directory cannot be resolved, in which case archiving is skipped.
 func ArchiveDir() string {
-	dir := userSupportDir()
+	dir := WailsStateDir()
 	if dir == "" {
 		return ""
 	}
@@ -425,9 +425,9 @@ func ArchiveDir() string {
 
 // SessionDir is where chat sessions are persisted (one .jsonl per session).
 // Used by `reasonix --continue` / `--resume` to find the recent ones. Empty
-// if the user state dir can't be resolved — sessions then aren't saved.
+// if the Wails state dir can't be resolved — sessions then aren't saved.
 func SessionDir() string {
-	dir := userSupportDir()
+	dir := WailsStateDir()
 	if dir == "" {
 		return ""
 	}
@@ -435,12 +435,12 @@ func SessionDir() string {
 }
 
 // StatsDir is where usage statistics are persisted (one .jsonl per day, e.g.
-// stats/2026-08-02.jsonl). It lives under the user state root — not the install
-// directory, which is typically read-only and replaced on upgrade — so usage
-// records survive app updates. Empty if the user state dir can't be resolved,
-// in which case usage accounting is skipped.
+// stats/2026-08-02.jsonl). It lives under the Wails state root — not the
+// install directory, which is typically read-only and replaced on upgrade — so
+// usage records survive app updates. Empty if the Wails state dir can't be
+// resolved, in which case usage accounting is skipped.
 func StatsDir() string {
-	dir := userSupportDir()
+	dir := WailsStateDir()
 	if dir == "" {
 		return ""
 	}
@@ -448,10 +448,10 @@ func StatsDir() string {
 }
 
 // ProjectSessionDir is the per-workspace session directory the desktop sidebar
-// lists: <state root>/projects/<slug>/sessions. Empty when either the state root
-// or workspaceRoot doesn't resolve.
+// lists: <Wails state root>/projects/<slug>/sessions. Empty when either the
+// state root or workspaceRoot doesn't resolve.
 func ProjectSessionDir(workspaceRoot string) string {
-	base := MemoryUserDir()
+	base := WailsStateDir()
 	root := strings.TrimSpace(workspaceRoot)
 	if base == "" || root == "" {
 		return ""
@@ -463,10 +463,10 @@ func ProjectSessionDir(workspaceRoot string) string {
 }
 
 // DesktopTopicStatePath returns the authoritative SQLite path for Desktop
-// topic metadata. Global topics live directly under the user state root;
+// topic metadata. Global topics live directly under the Wails state root;
 // project topics share the same stable workspace slug as project sessions.
 func DesktopTopicStatePath(workspaceRoot string) string {
-	base := MemoryUserDir()
+	base := WailsStateDir()
 	if base == "" {
 		return ""
 	}
@@ -527,15 +527,32 @@ func BoundFilenameComponent(s string, maxLen int) string {
 	return boundFilenameComponent(s, maxLen)
 }
 
-// CacheDir is the per-user cache root for derived/regenerable artefacts: MCP
-// handshake snapshots, plugin startup-latency telemetry. Empty when the OS dir is
-// unavailable — callers must tolerate that (caching is best-effort).
+// CacheDir is the Wails-owned cache root for derived/regenerable artefacts:
+// MCP handshake snapshots, search/usage indexes, plugin startup-latency
+// telemetry. Empty when the OS dir is unavailable — callers must tolerate that.
 func CacheDir() string {
+	return WailsCacheDir()
+}
+
+// WailsStateDir is the durable state root owned by this Wails build. Shared
+// Reasonix assets stay in Reasonix home; sessions, desktop state, archives and
+// statistics live under this subdirectory so Reasonix Studio never reads them.
+func WailsStateDir() string {
+	dir := userSupportDir()
+	if dir == "" {
+		return ""
+	}
+	return filepath.Join(dir, "wails")
+}
+
+// WailsCacheDir is the cache root owned by this Wails build, kept beside the
+// shared Reasonix cache so derived indexes and download caches never collide.
+func WailsCacheDir() string {
 	dir := userCacheDir()
 	if dir == "" {
 		return ""
 	}
-	return dir
+	return filepath.Join(dir, "wails")
 }
 
 // MemoryUserDir returns the reasonix user state root (…/reasonix), under which

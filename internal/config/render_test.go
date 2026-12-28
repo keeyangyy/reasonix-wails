@@ -1403,7 +1403,7 @@ func TestCacheDirHonorsReasonixHome(t *testing.T) {
 	t.Setenv("REASONIX_HOME", isolated)
 
 	got := CacheDir()
-	want := filepath.Join(isolated, "cache")
+	want := filepath.Join(isolated, "cache", "wails")
 	if filepath.Clean(got) != filepath.Clean(want) {
 		t.Fatalf("CacheDir() = %q, want %q", got, want)
 	}
@@ -1418,7 +1418,7 @@ func TestCacheDirHonorsReasonixCacheHomeOverReasonixHome(t *testing.T) {
 	t.Setenv("REASONIX_CACHE_HOME", cacheHome)
 
 	got := CacheDir()
-	want := cacheHome
+	want := filepath.Join(cacheHome, "wails")
 	if filepath.Clean(got) != filepath.Clean(want) {
 		t.Fatalf("CacheDir() = %q, want %q (REASONIX_CACHE_HOME must win)", got, want)
 	}

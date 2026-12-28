@@ -23,7 +23,7 @@ const (
 var fatalCrashProcessAlive = desktopProcessAlive
 
 func fatalCrashDir() string {
-	return filepath.Join(config.MemoryUserDir(), fatalCrashDirName)
+	return filepath.Join(config.WailsStateDir(), fatalCrashDirName)
 }
 
 func fatalCrashPath() string {

@@ -133,15 +133,15 @@ func AnalyzeSessionFingerprint(path string) SessionFingerprintReport {
 // SessionFingerprintRoots lists the directories that hold session transcripts:
 // the global session directory plus every project's session directory.
 func SessionFingerprintRoots() []string {
-	home := strings.TrimSpace(config.ReasonixHomeDir())
-	if home == "" {
+	state := strings.TrimSpace(config.WailsStateDir())
+	if state == "" {
 		return nil
 	}
-	roots := []string{filepath.Join(home, "sessions")}
-	if entries, err := os.ReadDir(filepath.Join(home, "projects")); err == nil {
+	roots := []string{filepath.Join(state, "sessions")}
+	if entries, err := os.ReadDir(filepath.Join(state, "projects")); err == nil {
 		for _, entry := range entries {
 			if entry.IsDir() {
-				roots = append(roots, filepath.Join(home, "projects", entry.Name(), "sessions"))
+				roots = append(roots, filepath.Join(state, "projects", entry.Name(), "sessions"))
 			}
 		}
 	}

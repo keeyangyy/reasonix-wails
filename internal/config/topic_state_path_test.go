@@ -9,7 +9,7 @@ func TestDesktopTopicStatePathUsesStateHome(t *testing.T) {
 	stateHome := t.TempDir()
 	t.Setenv("REASONIX_STATE_HOME", stateHome)
 
-	if got, want := DesktopTopicStatePath(""), filepath.Join(stateHome, "desktop", "topic-state-v1.sqlite"); got != want {
+	if got, want := DesktopTopicStatePath(""), filepath.Join(stateHome, "wails", "desktop", "topic-state-v1.sqlite"); got != want {
 		t.Fatalf("global path = %q, want %q", got, want)
 	}
 	workspace := filepath.Join(t.TempDir(), "workspace")
@@ -17,7 +17,7 @@ func TestDesktopTopicStatePathUsesStateHome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := filepath.Join(stateHome, "projects", WorkspaceSlug(abs), "desktop", "topic-state-v1.sqlite")
+	want := filepath.Join(stateHome, "wails", "projects", WorkspaceSlug(abs), "desktop", "topic-state-v1.sqlite")
 	if got := DesktopTopicStatePath(workspace); got != want {
 		t.Fatalf("project path = %q, want %q", got, want)
 	}

@@ -88,7 +88,7 @@ func TestRebuildDerivedStateQuarantinesDanglingSymlink(t *testing.T) {
 	}
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	path := filepath.Join(home, "desktop-tabs.json")
+	path := wailsTestPath(t, home, "desktop-tabs.json")
 	if err := os.Symlink(filepath.Join(home, "missing-tabs.json"), path); err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestRebuildDerivedStateQuarantinesDanglingSymlink(t *testing.T) {
 func TestRebuildDerivedStateDirectRejectsWriteBeforeRename(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	tabs := filepath.Join(home, "desktop-tabs.json")
+	tabs := wailsTestPath(t, home, "desktop-tabs.json")
 	if err := os.WriteFile(tabs, []byte("initial"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,7 @@ func TestInspectAndRepairConfigDirectRejectsDriftWhileWaitingForTransactionLock(
 func TestRebuildDerivedStateDirectRejectsDriftWhileWaitingForTransactionLock(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	tabs := filepath.Join(home, "desktop-tabs.json")
+	tabs := wailsTestPath(t, home, "desktop-tabs.json")
 	if err := os.WriteFile(tabs, []byte("initial"), 0o600); err != nil {
 		t.Fatal(err)
 	}
