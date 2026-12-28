@@ -23,6 +23,37 @@ branch.
 
 ### Changed
 
+- **Wails-owned data roots:** Wails sessions, desktop state, archives,
+  statistics, logs, and Wails-only bot/crash state now live under
+  `<state root>/wails/`; derived caches live under `<cache root>/wails/`.
+  Shared configuration, credentials, rules, skills, plugins, and MCP state
+  stay in `<Reasonix home>`; shared memory and themes stay under
+  `<state root>` (the same directory as `<Reasonix home>` unless
+  `REASONIX_STATE_HOME` overrides it). Existing Wails sessions and state must
+  be migrated with the upgrade steps in `docs/guide/CONFIG_PATHS.md` /
+  `docs/guide/CONFIG_PATHS.zh-CN.md`. Old `<state root>/stats/` stays as
+  historical files but is not shown in the new statistics panel, which reads
+  only `<state root>/wails/stats/`. To keep old stats there, quit Wails, back
+  up the target files, and copy only dates missing from `wails/stats/` or merge
+  same-day files without overwriting them (stats files are named by date, so a
+  direct copy can overwrite same-day records or import duplicates). Old
+  archives under `<state root>/archive/` are not indexed by the new history
+  search (it reads `<state root>/wails/archive/`); copy confirmed Wails
+  archives into `wails/archive/` as described in the upgrade guide.
+- **Wails 自有数据根：** Wails 会话、桌面状态、归档、统计、日志及 Wails
+  专属 bot/崩溃状态迁至 `<state root>/wails/`，可丢弃缓存位于
+  `<cache root>/wails/`；共享配置、凭据、规则、skills、plugins 与 MCP
+  状态保持在共享 `<Reasonix home>`；共享记忆与主题位于共享 `<state root>`
+  （未设置 `REASONIX_STATE_HOME` 时与 `<Reasonix home>` 相同，设置后可与
+  其不同）。旧版数据需按 `docs/guide/CONFIG_PATHS.zh-CN.md` 中的升级步骤迁移。
+  旧 `<state root>/stats/` 保留作历史记录，但不会显示在新版统计面板中
+  （新版只读取 `<state root>/wails/stats/`）。如需带入旧统计，请先退出
+  Wails、备份目标文件，并只复制 `wails/stats/` 中不存在的日期，或安全合并
+  同名文件（不要覆盖，避免同日记录丢失或重复导入）。旧
+  `<state root>/archive/` 下的归档不会被新版历史搜索索引（新版读取
+  `<state root>/wails/archive/`）；请按升级指南把确认属于 Wails 的归档复制到
+  `<state root>/wails/archive/`。
+
 - **Fact-driven execution:** Ordinary requests always enter the executor.
   There is no automatic simple / light / full task mode and no per-turn
   `TaskPolicy` classification. The planner runs only for an explicit Plan,
