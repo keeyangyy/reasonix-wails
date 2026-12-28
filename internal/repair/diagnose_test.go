@@ -68,7 +68,7 @@ func TestDiagnoseDoesNotRewriteLegacyMCPTierConfig(t *testing.T) {
 func TestRebuildDerivedStateQuarantinesWithoutDeleting(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	path := filepath.Join(home, "desktop-tabs.json")
+	path := wailsTestPath(t, home, "desktop-tabs.json")
 	if err := os.WriteFile(path, []byte("bad"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func TestRebuildDerivedStateQuarantinesWithoutDeleting(t *testing.T) {
 func TestRebuildDerivedStateCommitsWhenAuditLogFails(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	path := filepath.Join(home, "desktop-tabs.json")
+	path := wailsTestPath(t, home, "desktop-tabs.json")
 	original := []byte("bad")
 	if err := os.WriteFile(path, original, 0o600); err != nil {
 		t.Fatal(err)

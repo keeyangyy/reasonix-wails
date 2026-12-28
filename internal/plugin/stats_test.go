@@ -194,7 +194,7 @@ func TestStatsPathLayout(t *testing.T) {
 	if p == "" {
 		t.Fatal("statsPath returned empty")
 	}
-	wantParent := filepath.Join(root, "mcp")
+	wantParent := filepath.Join(root, "wails", "mcp")
 	if got := filepath.Dir(p); got != wantParent {
 		t.Fatalf("parent = %q, want %q", got, wantParent)
 	}

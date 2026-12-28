@@ -40,11 +40,11 @@ var (
 )
 
 func pendingCrashPath() string {
-	return filepath.Join(config.MemoryUserDir(), pendingCrashFile)
+	return filepath.Join(config.WailsStateDir(), pendingCrashFile)
 }
 
 func pendingCrashDir() string {
-	return filepath.Join(config.MemoryUserDir(), pendingCrashQueueDir)
+	return filepath.Join(config.WailsStateDir(), pendingCrashQueueDir)
 }
 
 // recoverToPending records a panicking goroutine to the pending-crash file and
@@ -138,7 +138,7 @@ type crashUploadLedger struct {
 }
 
 func crashLedgerPath() string {
-	return filepath.Join(config.MemoryUserDir(), "diagnostics", crashLedgerFile)
+	return filepath.Join(config.WailsStateDir(), "diagnostics", crashLedgerFile)
 }
 
 func crashLedgerKey(report crashReport) string {

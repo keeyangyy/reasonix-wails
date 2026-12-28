@@ -69,6 +69,9 @@ func TestCapabilityOfficialHardLimitAndExplicitOff(t *testing.T) {
 func TestCapabilityV2IgnoresV1AndPersistsUnknown(t *testing.T) {
 	t.Setenv("REASONIX_CACHE_HOME", t.TempDir())
 	v1 := filepath.Join(CacheDir(), "model-capabilities-v1.json")
+	if err := os.MkdirAll(filepath.Dir(v1), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	old := []byte(`{"version":1,"entries":[]}`)
 	if err := os.WriteFile(v1, old, 0600); err != nil {
 		t.Fatal(err)
@@ -143,6 +146,9 @@ func TestCapabilityCacheMergeValidatesDiskModalities(t *testing.T) {
 	file := ModelCapabilityCacheFile{Version: 2, Entries: []ModelCapabilityCacheEntry{{ProviderFingerprint: r.providerFingerprint(e), ModelID: e.Model, InputModalities: []provider.ModelModality{provider.ModalityImage, "invalid"}, FetchedAt: time.Now(), ExpiresAt: time.Now().Add(time.Hour)}}}
 	data, err := json.Marshal(file)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(r.path), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(r.path, data, 0600); err != nil {

@@ -93,7 +93,7 @@ func TestRepairPlanIDsBindPlanAndPreviewContent(t *testing.T) {
 func TestApplyRepairPlanRejectsUnboundPreview(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	tabs := filepath.Join(home, "desktop-tabs.json")
+	tabs := wailsTestPath(t, home, "desktop-tabs.json")
 	if err := os.WriteFile(tabs, []byte("first-state"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestApplyRepairPlanRejectsUnboundPreview(t *testing.T) {
 func TestApplyRepairPlanRechecksPreviewBeforeEachAction(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	tabs := filepath.Join(home, "desktop-tabs.json")
+	tabs := wailsTestPath(t, home, "desktop-tabs.json")
 	if err := os.WriteFile(tabs, []byte("bad-tabs"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -315,7 +315,7 @@ func TestRollbackPendingUpdateStateBindsCompleteTransaction(t *testing.T) {
 func TestApplyRepairPlanRejectsUncooperativeWriteBeforeRename(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	tabs := filepath.Join(home, "desktop-tabs.json")
+	tabs := wailsTestPath(t, home, "desktop-tabs.json")
 	if err := os.WriteFile(tabs, []byte("confirmed"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -348,7 +348,7 @@ func TestApplyRepairPlanRejectsUncooperativeWriteBeforeRename(t *testing.T) {
 func TestApplyRepairPlanPreservesUncooperativeWriteAfterRename(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	tabs := filepath.Join(home, "desktop-tabs.json")
+	tabs := wailsTestPath(t, home, "desktop-tabs.json")
 	if err := os.WriteFile(tabs, []byte("confirmed"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -403,7 +403,7 @@ func TestApplyRepairPlanPreservesUncooperativeWriteAfterRename(t *testing.T) {
 func TestRepairMutationLockRechecksAfterWaiting(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	tabs := filepath.Join(home, "desktop-tabs.json")
+	tabs := wailsTestPath(t, home, "desktop-tabs.json")
 	if err := os.WriteFile(tabs, []byte("confirmed"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -462,7 +462,7 @@ func TestRepairMutationLockRechecksAfterWaiting(t *testing.T) {
 func TestApplyRepairPlanDirectCallerRejectsDriftAfterInvocationPreview(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	tabs := filepath.Join(home, "desktop-tabs.json")
+	tabs := wailsTestPath(t, home, "desktop-tabs.json")
 	if err := os.WriteFile(tabs, []byte("initial"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -506,8 +506,8 @@ func TestApplyRepairPlanDirectCallerRejectsDriftAfterInvocationPreview(t *testin
 func TestRepairTransactionLockSerializesDisjointTargets(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	tabs := filepath.Join(home, "desktop-tabs.json")
-	projects := filepath.Join(home, "desktop-projects.json")
+	tabs := wailsTestPath(t, home, "desktop-tabs.json")
+	projects := wailsTestPath(t, home, "desktop-projects.json")
 	if err := os.WriteFile(tabs, []byte("tabs"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -773,7 +773,7 @@ func TestApplyRepairPlanMultiActionUndoRevertsWholePlan(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
 	global := filepath.Join(home, "config.toml")
-	tabs := filepath.Join(home, "desktop-tabs.json")
+	tabs := wailsTestPath(t, home, "desktop-tabs.json")
 	if err := os.WriteFile(global, []byte("[broken\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -807,7 +807,7 @@ func TestApplyRepairPlanPersistsWholePrefixBeforeReturningFromAction(t *testing.
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
 	global := filepath.Join(home, "config.toml")
-	tabs := filepath.Join(home, "desktop-tabs.json")
+	tabs := wailsTestPath(t, home, "desktop-tabs.json")
 	if err := os.WriteFile(global, []byte("[broken\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -867,7 +867,7 @@ func TestApplyRepairPlanPersistsMissingSnapshotTargetBeforeCreate(t *testing.T) 
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
 	global := filepath.Join(home, "config.toml")
-	tabs := filepath.Join(home, "desktop-tabs.json")
+	tabs := wailsTestPath(t, home, "desktop-tabs.json")
 	if err := os.WriteFile(global, []byte("default_model = \"known-good\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -967,8 +967,8 @@ func TestPreparedCreateStateIDMatchesAtomicCreate(t *testing.T) {
 func TestApplyRepairPlanPreparedIntentSurvivesCrashBeforeRename(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	tabs := filepath.Join(home, "desktop-tabs.json")
-	projects := filepath.Join(home, "desktop-projects.json")
+	tabs := wailsTestPath(t, home, "desktop-tabs.json")
+	projects := wailsTestPath(t, home, "desktop-projects.json")
 	if err := os.WriteFile(projects, []byte("previous-repair"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -1033,7 +1033,7 @@ func TestApplyRepairPlanPreparedIntentSurvivesCrashAfterRename(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
 	global := filepath.Join(home, "config.toml")
-	tabs := filepath.Join(home, "desktop-tabs.json")
+	tabs := wailsTestPath(t, home, "desktop-tabs.json")
 	if err := os.WriteFile(global, []byte("[broken\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -1091,7 +1091,7 @@ func TestApplyRepairPlanPreparedIntentSurvivesCrashAfterRename(t *testing.T) {
 func TestApplyRepairPlanRetainsDurableRenameWhenPendingCleanupFails(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	tabs := filepath.Join(home, "desktop-tabs.json")
+	tabs := wailsTestPath(t, home, "desktop-tabs.json")
 	if err := os.WriteFile(tabs, []byte("confirmed-tabs"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -1149,7 +1149,7 @@ func TestApplyRepairPlanRetainsDurableRenameWhenPendingCleanupFails(t *testing.T
 func TestPendingRepairCleanupNeverDeletesConcurrentReplacement(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	tabs := filepath.Join(home, "desktop-tabs.json")
+	tabs := wailsTestPath(t, home, "desktop-tabs.json")
 	if err := os.WriteFile(tabs, []byte("confirmed-tabs"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -1200,7 +1200,7 @@ func TestPendingRepairCleanupNeverDeletesConcurrentReplacement(t *testing.T) {
 func TestReconcilePreparedRepairRechecksSourceAfterTargetLock(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	tabs := filepath.Join(home, "desktop-tabs.json")
+	tabs := wailsTestPath(t, home, "desktop-tabs.json")
 	if err := os.WriteFile(tabs, []byte("confirmed-tabs"), 0o600); err != nil {
 		t.Fatal(err)
 	}

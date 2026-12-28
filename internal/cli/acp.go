@@ -389,7 +389,7 @@ func acpBuiltinTools(cfg *config.Config, cwd string, writeRoots []string) []tool
 		BashTimeout:  time.Duration(cfg.BashTimeoutSeconds()) * time.Second,
 		Search:       builtin.ResolveSearch(cfg.Tools.Search.Engine, cfg.Tools.Search.RgPath, nil),
 		ProxySpec:    cfg.NetworkProxySpec(),
-		SessionGuard: builtin.NewSessionDataGuard(config.MemoryUserDir(), cfg.AllowWriteRoots()),
+		SessionGuard: builtin.NewSessionDataGuard(config.MemoryUserDir(), cfg.AllowWriteRoots(), config.WailsStateDir()),
 	}
 	return ws.Tools(cfg.Tools.Enabled...)
 }

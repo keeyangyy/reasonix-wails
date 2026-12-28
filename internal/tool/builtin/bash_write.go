@@ -75,8 +75,8 @@ func (b bash) specForCall(ctx context.Context) sandbox.Spec {
 	} else if extra := sandbox.PerCallWriteRoots(ctx); len(extra) > 0 {
 		spec.WriteRoots = sandbox.CollapseWriteRoots(append(append([]string{}, spec.WriteRoots...), extra...))
 	}
-	if spec.ProtectedWriteRoots == nil && b.guard.stateRoot != "" {
-		spec.ProtectedWriteRoots = sandbox.ProtectedWriteRoots(b.guard.stateRoot)
+	if roots := b.guard.StateRoots(); spec.ProtectedWriteRoots == nil && len(roots) > 0 {
+		spec.ProtectedWriteRoots = sandbox.ProtectedWriteRoots(roots...)
 	}
 	return spec
 }

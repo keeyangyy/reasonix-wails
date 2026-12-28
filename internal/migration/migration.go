@@ -383,10 +383,10 @@ func migrateLegacySessionSources(sink event.Sink, verbose bool) sessionMigration
 	}
 	addProjectSources := func(root string) {
 		root = strings.TrimSpace(root)
-		if root == "" || config.MemoryUserDir() == "" {
+		if root == "" || config.WailsStateDir() == "" {
 			return
 		}
-		if samePath(root, config.MemoryUserDir()) {
+		if samePath(root, config.WailsStateDir()) || samePath(root, config.MemoryUserDir()) {
 			return
 		}
 		projectsDir := filepath.Join(root, "projects")
@@ -400,7 +400,7 @@ func migrateLegacySessionSources(sink event.Sink, verbose bool) sessionMigration
 			}
 			slug := entry.Name()
 			srcDir := filepath.Join(projectsDir, slug, "sessions")
-			dstDir := filepath.Join(config.MemoryUserDir(), "projects", slug, "sessions")
+			dstDir := filepath.Join(config.WailsStateDir(), "projects", slug, "sessions")
 			sources = append(sources, legacySource{
 				dir:     srcDir,
 				dest:    dstDir,

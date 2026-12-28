@@ -423,7 +423,7 @@ func trySubagentToolRegistry(cfg *config.Config, root string, allowedTools []str
 		Search:          builtin.ResolveSearch(cfg.Tools.Search.Engine, cfg.Tools.Search.RgPath, io.Discard),
 		ProxySpec:       cfg.NetworkProxySpec(),
 		ReadPaths:       builtin.NewPathResolver(),
-		SessionGuard:    builtin.NewSessionDataGuard(config.MemoryUserDir(), cfg.AllowWriteRoots()),
+		SessionGuard:    builtin.NewSessionDataGuard(config.MemoryUserDir(), cfg.AllowWriteRoots(), config.WailsStateDir()),
 		ManagedConfig:   builtin.NewManagedConfigPaths(config.ReasonixManagedConfigPaths()),
 	}
 	parentReg := tool.NewRegistry()

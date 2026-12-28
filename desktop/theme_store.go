@@ -15,7 +15,7 @@ import (
 )
 
 func themeStatePath() string {
-	return filepath.Join(config.MemoryUserDir(), themeStateFileName)
+	return filepath.Join(config.WailsStateDir(), themeStateFileName)
 }
 
 func themesRootDir() string {

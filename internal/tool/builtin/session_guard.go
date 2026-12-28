@@ -20,27 +20,31 @@ import (
 // the guard only blocks the accidental self-write path (a workspace root that
 // happens to cover the state root, e.g. a home-directory workspace).
 type SessionDataGuard struct {
-	stateRoot   string
+	stateRoots  []string
 	allowRoots  []string
 	hintNeedles []string
 }
 
-// NewSessionDataGuard builds a guard for the given Reasonix state root
-// (config.MemoryUserDir()) and the explicit allow_write entries. Both are
-// resolved to absolute, symlink-free paths once here, mirroring realRoots.
-// An empty stateRoot yields an unconfined guard.
-func NewSessionDataGuard(stateRoot string, allowRoots []string) SessionDataGuard {
+// NewSessionDataGuard builds a guard for the shared Reasonix state root
+// (config.MemoryUserDir()) and any additional state roots (the Wails-owned
+// subroot) plus the explicit allow_write entries. Every root is resolved to an
+// absolute, symlink-free path once here, mirroring realRoots. No roots yields
+// an unconfined guard.
+func NewSessionDataGuard(stateRoot string, allowRoots []string, extraStateRoots ...string) SessionDataGuard {
 	g := SessionDataGuard{}
-	if strings.TrimSpace(stateRoot) == "" {
-		return g
-	}
-	real, err := realPath(stateRoot)
-	if err != nil {
-		return g
-	}
-	g.stateRoot = real
 	g.allowRoots = realRoots(allowRoots)
-	g.hintNeedles = sessionHintNeedles(stateRoot, real, g.allowRoots)
+	for _, candidate := range append([]string{stateRoot}, extraStateRoots...) {
+		candidate = strings.TrimSpace(candidate)
+		if candidate == "" {
+			continue
+		}
+		real, err := realPath(candidate)
+		if err != nil || withinRootList(g.stateRoots, real) {
+			continue
+		}
+		g.stateRoots = append(g.stateRoots, real)
+		g.hintNeedles = append(g.hintNeedles, sessionHintNeedles(candidate, real, g.allowRoots)...)
+	}
 	return g
 }
 
@@ -48,24 +52,56 @@ func NewSessionDataGuard(stateRoot string, allowRoots []string) SessionDataGuard
 // is not covered by an explicit allow_write root. The error text is written for
 // the model: it names why the write is refused and the durable ways forward.
 func (g SessionDataGuard) Check(target string) error {
-	if g.stateRoot == "" {
+	if len(g.stateRoots) == 0 {
 		return nil
 	}
 	abs, err := realPath(target)
 	if err != nil {
 		return nil // can't resolve -> let the caller's normal error path handle it
 	}
-	if g.deniesSecurity(abs) {
+	if root, ok := g.securityRoot(abs); ok {
 		return fmt.Errorf("path %q is a Reasonix security boundary file (%s holds the global hooks; hooks execute arbitrary shell commands on every future session). Agents may not modify it. "+
 			"Ask the user to edit it themselves, or to add the directory to [sandbox] allow_write in reasonix.toml if raw access is truly intended",
-			target, g.stateRoot)
+			target, root)
 	}
-	if !g.denies(abs) {
-		return nil
+	if root, ok := g.deniedRoot(abs); ok {
+		return fmt.Errorf("path %q is inside Reasonix's own session/state data (%s); the app is the only writer of these files, and edits from a chat race its saves — that surfaces as repeated save-conflict copies. "+
+			"Do not modify session or runtime-state files directly; report the underlying problem instead. If raw access is truly intended, add the directory to [sandbox] allow_write in reasonix.toml",
+			target, root)
 	}
-	return fmt.Errorf("path %q is inside Reasonix's own session/state data (%s); the app is the only writer of these files, and edits from a chat race its saves — that surfaces as repeated save-conflict copies. "+
-		"Do not modify session or runtime-state files directly; report the underlying problem instead. If raw access is truly intended, add the directory to [sandbox] allow_write in reasonix.toml",
-		target, g.stateRoot)
+	return nil
+}
+
+func withinRootList(roots []string, candidate string) bool {
+	for _, root := range roots {
+		if root == candidate || withinFold(root, candidate) && withinFold(candidate, root) {
+			return true
+		}
+	}
+	return false
+}
+
+// StateRoots returns the resolved state roots this guard protects.
+func (g SessionDataGuard) StateRoots() []string {
+	return append([]string(nil), g.stateRoots...)
+}
+
+func (g SessionDataGuard) securityRoot(abs string) (string, bool) {
+	for _, root := range g.stateRoots {
+		if g.deniesSecurityIn(root, abs) {
+			return root, true
+		}
+	}
+	return "", false
+}
+
+func (g SessionDataGuard) deniedRoot(abs string) (string, bool) {
+	for _, root := range g.stateRoots {
+		if g.deniesIn(root, abs) {
+			return root, true
+		}
+	}
+	return "", false
 }
 
 // securityStateFile reports whether name (a state-root-direct file name,
@@ -84,8 +120,8 @@ func securityStateFile(name string) bool {
 // direct security boundary file (see securityStateFile) not covered by an
 // explicit allow_write root. Deny-side, so comparisons fold case on
 // case-insensitive platforms, mirroring denies.
-func (g SessionDataGuard) deniesSecurity(abs string) bool {
-	root, allow, target := foldGuardPaths(g.stateRoot, g.allowRoots, abs)
+func (g SessionDataGuard) deniesSecurityIn(stateRoot, abs string) bool {
+	root, allow, target := foldGuardPaths(stateRoot, g.allowRoots, abs)
 	rel, err := filepath.Rel(root, target)
 	if err != nil || rel == "." || strings.Contains(rel, string(filepath.Separator)) {
 		return false
@@ -125,8 +161,8 @@ func runtimeStateFile(name string) bool {
 // EvalSymlinks keeps the caller's spelling, and on default macOS/Windows
 // volumes ~/.reasonix/SESSIONS reaches the very same files (the same shape as
 // the Windows lease-key case split fixed in #6023).
-func (g SessionDataGuard) denies(abs string) bool {
-	root, allow, target := foldGuardPaths(g.stateRoot, g.allowRoots, abs)
+func (g SessionDataGuard) deniesIn(stateRoot, abs string) bool {
+	root, allow, target := foldGuardPaths(stateRoot, g.allowRoots, abs)
 	if prot := filepath.Join(root, "sessions"); within(prot, target) {
 		return !allowLiftsProtected(allow, target, prot)
 	}
@@ -193,12 +229,12 @@ func allowLiftsProtected(allowRoots []string, target, protectedRoot string) bool
 // matched too — and a workDir already inside a guarded store warns on every
 // command.
 func (g SessionDataGuard) CommandHint(workDir, command string) string {
-	if g.stateRoot == "" || command == "" {
+	if len(g.stateRoots) == 0 || command == "" {
 		return ""
 	}
 	warn := fmt.Sprintf("WARNING: this command referenced Reasonix's own session/state data under %s. "+
 		"The app is actively saving those files; external modifications conflict with its saves and are preserved as conflict copies, so an edit can look like it \"did not take\". "+
-		"Do not modify session files from a chat — stop retrying and report the underlying problem instead.", g.stateRoot)
+		"Do not modify session files from a chat — stop retrying and report the underlying problem instead.", g.stateRoots[0])
 	haystack := strings.ToLower(filepath.ToSlash(command))
 	for _, needle := range g.hintNeedles {
 		if strings.Contains(haystack, needle) {
@@ -207,12 +243,15 @@ func (g SessionDataGuard) CommandHint(workDir, command string) string {
 	}
 	if workDir != "" {
 		if absWork, err := realPath(workDir); err == nil {
-			if g.denies(absWork) {
+			if _, denied := g.deniedRoot(absWork); denied {
 				return warn // cwd is already inside a guarded store: every command operates on it
 			}
-			if withinFold(g.stateRoot, absWork) {
+			for _, root := range g.stateRoots {
+				if !withinFold(root, absWork) {
+					continue
+				}
 				for _, sub := range []string{"sessions", "projects"} {
-					rel, err := filepath.Rel(absWork, filepath.Join(g.stateRoot, sub))
+					rel, err := filepath.Rel(absWork, filepath.Join(root, sub))
 					if err != nil {
 						continue
 					}

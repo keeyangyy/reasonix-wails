@@ -2,9 +2,11 @@
 
 package sandbox
 
-func singleProtectedStateRoot(protected []string) string {
-	if len(protected) != 1 {
-		return ""
+func isProtectedWritePathForRoots(abs string, stateRoots []string) bool {
+	for _, root := range stateRoots {
+		if root != "" && IsProtectedWritePath(abs, root) {
+			return true
+		}
 	}
-	return protected[0]
+	return false
 }

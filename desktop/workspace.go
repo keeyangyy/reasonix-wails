@@ -20,7 +20,7 @@ import (
 // workspaceStatePath is where the last working folder is remembered (under the
 // user config dir, shared with the rest of Reasonix's state).
 func workspaceStatePath() string {
-	dir := config.MemoryUserDir() // …/reasonix
+	dir := config.WailsStateDir()
 	if dir == "" {
 		return ""
 	}
@@ -28,7 +28,7 @@ func workspaceStatePath() string {
 }
 
 func workspaceListPath() string {
-	dir := config.MemoryUserDir()
+	dir := config.WailsStateDir()
 	if dir == "" {
 		return ""
 	}
@@ -58,8 +58,31 @@ func clearWorkspace() {
 }
 
 // loadWorkspace returns the remembered working folder, or "" if none.
+func legacyWorkspaceStatePath() string {
+	dir := config.MemoryUserDir()
+	if dir == "" {
+		return ""
+	}
+	return filepath.Join(dir, "desktop-workspace")
+}
+
+func legacyWorkspaceListPath() string {
+	dir := config.MemoryUserDir()
+	if dir == "" {
+		return ""
+	}
+	return filepath.Join(dir, "desktop-workspaces.json")
+}
+
 func loadWorkspace() string {
-	p := workspaceStatePath()
+	return readWorkspacePointer(workspaceStatePath())
+}
+
+func loadLegacyWorkspace() string {
+	return readWorkspacePointer(legacyWorkspaceStatePath())
+}
+
+func readWorkspacePointer(p string) string {
 	if p == "" {
 		return ""
 	}
@@ -71,7 +94,14 @@ func loadWorkspace() string {
 }
 
 func loadWorkspaces() []string {
-	p := workspaceListPath()
+	return readWorkspaceList(workspaceListPath())
+}
+
+func loadLegacyWorkspaces() []string {
+	return readWorkspaceList(legacyWorkspaceListPath())
+}
+
+func readWorkspaceList(p string) []string {
 	if p == "" {
 		return nil
 	}

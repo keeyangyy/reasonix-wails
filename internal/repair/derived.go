@@ -150,6 +150,19 @@ func derivedStateTargetPaths(target string) ([]string, error) {
 
 func derivedStatePaths() map[string]string {
 	paths := map[string]string{}
+	if root := config.WailsStateDir(); root != "" {
+		paths["tabs"] = filepath.Join(root, "desktop-tabs.json")
+		paths["projects"] = filepath.Join(root, "desktop-projects.json")
+		paths["window"] = filepath.Join(root, "desktop-window.json")
+		paths["zoom"] = filepath.Join(root, "desktop-zoom.json")
+	}
+	return paths
+}
+
+// legacyDerivedStatePaths are the pre-isolation targets still accepted when
+// validating an already-persisted repair transaction for undo or recovery.
+func legacyDerivedStatePaths() map[string]string {
+	paths := map[string]string{}
 	if root := config.ReasonixHomeDir(); root != "" {
 		paths["tabs"] = filepath.Join(root, "desktop-tabs.json")
 		paths["projects"] = filepath.Join(root, "desktop-projects.json")

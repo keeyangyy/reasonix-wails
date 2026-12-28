@@ -699,9 +699,9 @@ func build(ctx context.Context, opts Options) (*BuildResult, error) {
 	if opts.WorkspaceOnly {
 		allowWriteRoots = nil
 	}
-	sessionGuard := builtin.NewSessionDataGuard(config.MemoryUserDir(), allowWriteRoots)
+	sessionGuard := builtin.NewSessionDataGuard(config.MemoryUserDir(), allowWriteRoots, config.WailsStateDir())
 	writeRootSet := sandbox.NewWritableRootSet(writeRoots)
-	bashSpec.ProtectedWriteRoots = sandbox.ProtectedWriteRoots(config.MemoryUserDir())
+	bashSpec.ProtectedWriteRoots = sandbox.ProtectedWriteRoots(config.MemoryUserDir(), config.WailsStateDir())
 	if bashSpec.Mode == "enforce" && !sandbox.Available() {
 		fmt.Fprintln(stderr, "warning: "+sandbox.UnavailableMessage())
 	}

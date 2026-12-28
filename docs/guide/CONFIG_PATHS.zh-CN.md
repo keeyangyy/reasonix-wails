@@ -19,6 +19,28 @@ Legacy 迁移、OS home 约定目录扫描以及其他 fallback 路径都会跳�
 它不会移动全局配置或 provider 凭据；这些仍然位于 `REASONIX_HOME` 下。如果旧版本曾把 provider key
 写到 `REASONIX_STATE_HOME/.env`，Reasonix 会在 `<Reasonix home>/.env` 缺少对应 key 时非破坏性导入。
 
+## Wails 自有数据根
+
+本仓库是 Wails 线：与 Reasonix Studio 共用 `<Reasonix home>` 下的配置、凭据、规则、skills、plugins、hooks 与 MCP，以及 `<state root>` 下的共享记忆与主题，但会话及其衍生数据放在 `<state root>/wails/`，缓存索引放在 `<cache root>/wails/`，避免两条线的会话格式互读。
+
+- 共用（`<Reasonix home>`）：`config.toml`、`.env`、`commands/`、`skills/`、`plugins/`、`settings.json`、`mcp-*`、`remote/`。
+- 共用（`<state root>`）：`memory/`、`projects/<slug>/memory/`、`themes/`。
+- `<state root>/wails/`：`sessions/`、`archive/`、`desktop-*.json`、`global/`、`stats/`、`logs/`、`heartbeat-tasks.json`、`weixin/`、`bot/`、`crash-fatal/`、`diagnostics/` 等 Wails 自有状态。全局工作区文件夹仍是 `<Reasonix home>/global-workspace`（保持其会话 slug 不变）；它的会话在 `<state root>/wails/projects/<slug>/sessions/`。
+- `<cache root>/wails/`：`session-catalog/`、`history-search/`、`usage-catalog/`、`task-catalog/`、`environment/`、`mcp/`、`model-capabilities-*.json`、`updates/` 等 Wails 自有缓存。
+- 跨进程锁 `workspace-leases/` 与 `repair-mutation-locks/` 固定在操作系统用户缓存目录的 `reasonix/` 下（不跟随 `REASONIX_CACHE_HOME`）；`worktrees/` 在 Windows 默认位于系统缓存目录的 `reasonix/worktrees`，在 macOS/Linux 默认位于状态根的 `worktrees/`（跟随状态目录覆盖）。它们不随 Wails 私有数据移动。
+
+`<state root>` 默认等于 `<Reasonix home>`；只有设置 `REASONIX_STATE_HOME` 时才会不同。设置 `REASONIX_HOME` 隔离运行时，`wails` 子目录仍位于该隔离目录内。
+
+### 从旧版升级的迁移步骤
+
+旧版把 Wails 数据直接写在 `<state root>` 与 `<cache root>` 下。升级到目录隔离版本前，先退出 Wails（Studio 不必退出，不要移动 Studio 数据），然后：
+
+1. 把 `<Reasonix home>` 与 `<state root>`（若不同）备份到单独的备份目录；只处理属于 Wails 的文件，不要整体搬走共享根。
+2. 在 `<state root>/projects/<slug>/sessions/` 下识别 Wails 会话：`.events.jsonl` 首行 `schema_version: 2`，或 `.jsonl.meta` 含 `log_schema: 2` / `head_id` 的会话属于 Wails 线。未命中这些标记的会话不能直接判为 Studio：旧版 Wails 也写过 schema 1 日志，而 schema 1 的 metadata 没有 `head_id` / `log_schema`。请把 schema 1 或未标记的会话列为候选，与用户确认归属后再迁移；归属无法确定时留在原处等待确认，不要默认归为 Studio 数据。把每个已确认的 Wails 会话同一 stem 的全部文件/目录（`.jsonl`、`.jsonl.meta`、`.outputs/`、`.ckpt/` 等）移到 `<state root>/wails/projects/<slug>/sessions/`；确认属于 Studio 的会话保持原样；Wails 的全局会话移到 `<state root>/wails/sessions/`。同时复制（不要移动）已确认 Wails 会话的子代理记录：在 `<state root>/projects/<slug>/sessions/subagents/`（全局会话为 `<state root>/sessions/subagents/`）中，`*.meta.json` 的 `parentSession` 等于已确认父会话 ID 的记录属于该父会话，把对应 `<ref>.jsonl` 及其 sidecar 和 `.meta.json` 只复制到新会话目录的 `subagents/` 下；不要移动或复制其他会话的子代理记录。全局工作区保持原 slug，其 Wails 会话移到 `<state root>/wails/projects/<原 slug>/sessions/`。
+3. 迁移 Wails 专属状态（存在才处理）到 `<state root>/wails/` 对应位置。旧版通过 `desktopConfigDir()` 读取的桌面文件位于 `<Reasonix home>`：把 `<Reasonix home>/desktop-projects.json` 复制到 `<state root>/wails/desktop-projects.json`，把 `<Reasonix home>/desktop-project-tree-organization.json` 复制到 `<state root>/wails/desktop-project-tree-organization.json`（降级后旧版保存项目时，分组与手动排序可能只保留在该文件中）。可选的 `desktop-tabs.json` 处理见下。其余 Wails 专属状态位于 `<state root>`：`desktop-workspace`、`desktop-workspaces.json`、`heartbeat-tasks.json`（及 `heartbeat-tasks.runs.json`）、`weixin/`、`bot/pairing.json`、`crash-pending.json` 与 `crash-pending/`、`crash-fatal/`、`diagnostics/webview2-recovery.jsonl`、`diagnostics/crash-upload-ledger-v1.json`、`metrics-pending.json`、`desktop-theme-state.json`、`desktop-window.json`、`desktop-zoom.json`；把这些复制或移动到 `<state root>/wails/` 下对应路径。权威 Topic SQLite 数据库也要迁移到 `wails/` 树：`<state root>/desktop/topic-state-v1.sqlite` → `<state root>/wails/desktop/topic-state-v1.sqlite`，`<state root>/projects/<slug>/desktop/topic-state-v1.sqlite` → `<state root>/wails/projects/<slug>/desktop/topic-state-v1.sqlite`（保持项目 slug 不变；只有 SQLite、没有 JSON 镜像的 scope 也必须迁移，否则标题与创建时间等状态无法恢复）。共享旧库始终保留在原路径，任何情况下都不要移动或修改（即使所有进程都已退出，Studio 下次启动仍要从共享路径读取）；请把一致快照复制到 `wails/` 对应位置（例如 SQLite 在线备份 API，可包含尚未 checkpoint 的 WAL 数据）。`desktop-tabs.json` 不会自动恢复旧标签：缺少该文件时新版只创建一个默认 Global 标签，原有标签、顺序和活动标签都会丢失。如要保留旧标签，请把 `<Reasonix home>/desktop-tabs.json` 复制到 `<state root>/wails/desktop-tabs.json`，并把其中指向已迁移会话的 `SessionPath` 改为对应的 `<state root>/wails/...` 路径。旧全局 Topic `desktop-topic-*.json` 文件位于 `<Reasonix home>/global/`（旧版 `desktopConfigDir()` 的位置，不是 `<state root>/global/`）；如要沿用，请复制到 `<state root>/wails/global/`（旧版本只读共享根，不会看到新路径的镜像更新）。
+4. 共享的 `config.toml`、`.env`、`memory/`、`themes/`、`skills/`、`plugins/`、hooks、MCP 与 `worktrees/` 不要移动；`<state root>/stats/` 可留作旧记录，Wails 新统计写入 `<state root>/wails/stats/`。
+5. 启动新版，确认会话列表、搜索以及共享配置与记忆正常；`history-search`、`session-catalog`、`task-catalog`、`usage-catalog` 会在 `<cache root>/wails/` 重建。回滚时退出新版 Wails、装回旧版：把已迁移的会话和其他 Wails 专属文件从 `<state root>/wails/` 移回原 `<state root>` 位置；把旧版通过 `desktopConfigDir()` 读取的桌面文件（`desktop-projects.json`、`desktop-tabs.json`、`desktop-project-tree-organization.json`）恢复到 `<Reasonix home>`，不是 `<state root>`；删除新会话目录下复制过去的 `subagents/` 记录（原记录未移动）。第 1 步的备份位于单独的备份目录，不是恢复目标。对共享的 Topic SQLite 数据库，保留共享旧库与两侧备份，不要用 `wails/` 的快照整库覆盖共享旧库（Studio 可能在迁移后写入过记录）；请先停止所有使用这些数据库的进程，再只合并需要恢复的 Wails 元数据（如果旧版可直接使用共享旧库，丢弃 `wails/` 下的副本即可）。
+
 ## 目录内容
 
 | 数据 | 路径 |
@@ -30,13 +52,15 @@ Legacy 迁移、OS home 约定目录扫描以及其他 fallback 路径都会跳�
 | 全局 skills | `<Reasonix home>/skills/` |
 | 全局 hooks | `<Reasonix home>/settings.json` |
 | 远程 SSH 托管 known_hosts | `<Reasonix home>/remote/known_hosts` |
-| 会话 | `<state root>/sessions/` |
-| 归档 | `<state root>/archive/` |
+| 会话 | `<state root>/wails/sessions/` |
+| 归档 | `<state root>/wails/archive/` |
 | 记忆 | `<state root>/memory/` 与 `<state root>/projects/` |
-| 全局 Desktop Topic 元数据 | `<state root>/desktop/topic-state-v1.sqlite` |
-| 项目 Desktop Topic 元数据 | `<state root>/projects/<workspace slug>/desktop/topic-state-v1.sqlite` |
-| 可丢弃的会话 Catalog | `<cache root>/session-catalog/v6.sqlite` |
-| 可丢弃的 Task Catalog | `<cache root>/task-catalog/v1.sqlite` |
+| 全局 Desktop Topic 元数据 | `<state root>/wails/desktop/topic-state-v1.sqlite` |
+| 项目 Desktop Topic 元数据 | `<state root>/wails/projects/<workspace slug>/desktop/topic-state-v1.sqlite` |
+| 可丢弃的会话 Catalog | `<cache root>/wails/session-catalog/v8.sqlite` |
+| 可丢弃的历史搜索索引 | `<cache root>/wails/history-search/v1.sqlite` |
+| 可丢弃的用量 Catalog | `<cache root>/wails/usage-catalog/v1.sqlite` |
+| 可丢弃的 Task Catalog | `<cache root>/wails/task-catalog/v1.sqlite` |
 
 `<state root>` 默认等于 `<Reasonix home>`；只有设置 `REASONIX_STATE_HOME`
 时才会不同。
@@ -45,7 +69,9 @@ Desktop Topic 的标题、标题来源、创建时间和自动标题状态以这
 首次访问时，Desktop 会导入项目 `.reasonix/` 目录（或全局 Reasonix 目录）中的旧
 `desktop-topic-*.json`。检测到旧文件的 scope 会继续镜像旧格式以支持降级；全新 scope
 不会创建这些 JSON。旧文件不会被删除，项目本地 settings、skills、commands、attachments
-以及 `reasonix.toml` 均不受影响。
+以及 `reasonix.toml` 均不受影响。本 Wails 线的桌面元数据位于 `<state root>/wails/` 下：
+全局旧文件只从 `<state root>/wails/global/` 读取和镜像，留在共享 `<Reasonix home>/global/`
+的旧文件不会自动导入（按上面的升级迁移步骤复制）；旧版本也不会读取 `wails/` 下的镜像更新。
 
 会话 Catalog 是可重建的查询投影，不是用户数据；JSONL、event log、
 metadata sidecar 和 `desktop-projects.json` 仍是权威数据。详见

@@ -744,13 +744,13 @@ func TestNewSessionKeepsFreshRuntimeWhenTopicRepairFails(t *testing.T) {
 	tab.TopicID = "topic_old"
 	tab.TopicTitle = "Old topic"
 
-	// Block desktopConfigDir-backed topic-index writes without affecting the
-	// session directory, which exercises the post-NewSession repair failure path.
-	if err := os.MkdirAll(filepath.Dir(desktopConfigDir()), 0o755); err != nil {
-		t.Fatalf("mkdir desktop config parent: %v", err)
+	// Block the Wails topic-state directory without affecting the session directory.
+	wailsDir := desktopConfigDir()
+	if err := os.MkdirAll(wailsDir, 0o755); err != nil {
+		t.Fatalf("mkdir wails state dir: %v", err)
 	}
-	if err := os.WriteFile(desktopConfigDir(), []byte("not-a-directory"), 0o644); err != nil {
-		t.Fatalf("block desktop config dir: %v", err)
+	if err := os.WriteFile(filepath.Join(wailsDir, "desktop"), []byte("not-a-directory"), 0o644); err != nil {
+		t.Fatalf("block topic state dir: %v", err)
 	}
 
 	if err := app.NewSession(); err != nil {

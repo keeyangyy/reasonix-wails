@@ -292,7 +292,7 @@ func defaultSessionCatalogTargets() []sessioncatalog.DirectoryTarget {
 	type projectFile struct {
 		Projects []project `json:"projects"`
 	}
-	home := config.ReasonixHomeDir()
+	home := config.WailsStateDir()
 	var saved projectFile
 	if data, err := os.ReadFile(filepath.Join(home, "desktop-projects.json")); err == nil {
 		_ = json.Unmarshal(data, &saved)

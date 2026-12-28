@@ -89,14 +89,18 @@ func TestDefaultSessionCatalogTargetsIncludeDesktopProjects(t *testing.T) {
 	t.Setenv("REASONIX_HOME", home)
 	projectRoot := filepath.Join(t.TempDir(), "project")
 	projects := `{"projects":[{"root":` + strconv.Quote(projectRoot) + `}]}`
-	if err := os.WriteFile(filepath.Join(home, "desktop-projects.json"), []byte(projects), 0o600); err != nil {
+	wailsState := config.WailsStateDir()
+	if err := os.MkdirAll(wailsState, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wailsState, "desktop-projects.json"), []byte(projects), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	targets := defaultSessionCatalogTargets()
 	want := map[string]string{
-		filepath.Clean(filepath.Join(home, "sessions")):                                   "global",
-		filepath.Clean(config.ProjectSessionDir(filepath.Join(home, "global-workspace"))): "global",
-		filepath.Clean(config.ProjectSessionDir(projectRoot)):                             "project",
+		filepath.Clean(config.SessionDir()):                                                     "global",
+		filepath.Clean(config.ProjectSessionDir(filepath.Join(wailsState, "global-workspace"))): "global",
+		filepath.Clean(config.ProjectSessionDir(projectRoot)):                                   "project",
 	}
 	if len(targets) != len(want) {
 		t.Fatalf("targets = %#v, want %d entries", targets, len(want))
@@ -114,7 +118,7 @@ func TestDefaultSessionCatalogTargetsIncludeDesktopProjects(t *testing.T) {
 func TestDoctorSessionCommandWritesBundle(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	sessionDir := filepath.Join(home, "sessions")
+	sessionDir := config.SessionDir()
 	if err := os.MkdirAll(sessionDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +142,7 @@ func TestDoctorSessionCommandWritesBundle(t *testing.T) {
 func TestDoctorQualityCommandPrintsPublicSafeJSON(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	sessionDir := filepath.Join(home, "sessions")
+	sessionDir := config.SessionDir()
 	if err := os.MkdirAll(sessionDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +192,7 @@ func captureStdout(t *testing.T, fn func()) string {
 func TestDoctorSessionCommandOutEqualsForm(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("REASONIX_HOME", home)
-	sessionDir := filepath.Join(home, "sessions")
+	sessionDir := config.SessionDir()
 	if err := os.MkdirAll(sessionDir, 0o755); err != nil {
 		t.Fatal(err)
 	}

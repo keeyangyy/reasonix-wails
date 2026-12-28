@@ -4977,7 +4977,7 @@ const legacyProjectSidebarRecoveryMarker = "desktop-projects-legacy-recovered"
 var desktopProjectsFileMu sync.Mutex
 
 func desktopConfigDir() string {
-	return config.ReasonixHomeDir()
+	return config.WailsStateDir()
 }
 
 func (a *App) saveTabsLocked() {
@@ -5104,6 +5104,12 @@ func desktopMCPMigrationRoots(tabs desktopTabsFile) []string {
 	for _, root := range loadWorkspaces() {
 		add(root)
 	}
+	if cur := loadLegacyWorkspace(); cur != "" {
+		add(cur)
+	}
+	for _, root := range loadLegacyWorkspaces() {
+		add(root)
+	}
 	for _, entry := range tabs.Tabs {
 		if entry.Scope == "project" {
 			add(entry.WorkspaceRoot)
@@ -5145,6 +5151,12 @@ func recoverLegacyProjectSidebarRoots(tabs desktopTabsFile) (bool, error) {
 			add(cur)
 		}
 		for _, root := range loadWorkspaces() {
+			add(root)
+		}
+		if cur := loadLegacyWorkspace(); cur != "" {
+			add(cur)
+		}
+		for _, root := range loadLegacyWorkspaces() {
 			add(root)
 		}
 		for _, entry := range tabs.Tabs {
@@ -7537,7 +7549,7 @@ func newTopicID() string {
 }
 
 func globalWorkspaceRoot() string {
-	return filepath.Join(desktopConfigDir(), "global-workspace")
+	return filepath.Join(config.ReasonixHomeDir(), "global-workspace")
 }
 
 func ensureGlobalWorkspaceRoot() (string, error) {

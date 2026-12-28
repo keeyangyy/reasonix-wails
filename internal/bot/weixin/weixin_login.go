@@ -42,7 +42,7 @@ func weixinAccountDir(root string) string {
 }
 
 func savedAccountPath(accountID string) string {
-	root := config.MemoryUserDir()
+	root := config.WailsStateDir()
 	if root == "" || accountID == "" {
 		return ""
 	}
@@ -66,7 +66,7 @@ func loadSavedAccount(accountID string) (savedAccount, error) {
 }
 
 func loadAnySavedAccount() (savedAccount, error) {
-	root := config.MemoryUserDir()
+	root := config.WailsStateDir()
 	if root == "" {
 		return savedAccount{}, fmt.Errorf("reasonix user config dir is unavailable")
 	}

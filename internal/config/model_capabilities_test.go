@@ -101,10 +101,10 @@ func TestModelCapabilityResolverLoadsIndependentCache(t *testing.T) {
 	if got.State != CapabilitySupported || got.Source != CapabilitySourceCache {
 		t.Fatalf("reloaded capability = %+v", got)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "model-capabilities-v2.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "wails", "model-capabilities-v2.json")); err != nil {
 		t.Fatalf("cache file missing: %v", err)
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "model-capabilities-v2.json"))
+	data, err := os.ReadFile(filepath.Join(dir, "wails", "model-capabilities-v2.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

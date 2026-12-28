@@ -6,7 +6,12 @@ import (
 
 	"reasonix/internal/config"
 	"reasonix/internal/crashreport"
+	"reasonix/internal/testenv"
 )
+
+func TestMain(m *testing.M) {
+	testenv.RunWithIsolatedUserState(m)
+}
 
 func TestRunWithCrashCaptureRecordsAndReraises(t *testing.T) {
 	home := t.TempDir()
@@ -25,7 +30,7 @@ func TestRunWithCrashCaptureRecordsAndReraises(t *testing.T) {
 		runWithCrashCapture([]string{"run"}, "v1.20.0")
 	}()
 
-	reports, err := crashreport.List(config.ReasonixHomeDir())
+	reports, err := crashreport.List(config.WailsStateDir())
 	if err != nil || len(reports) != 1 {
 		t.Fatalf("captured reports=%d err=%v", len(reports), err)
 	}

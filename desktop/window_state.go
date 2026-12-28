@@ -46,7 +46,7 @@ var (
 )
 
 func windowStatePath() string {
-	return filepath.Join(config.MemoryUserDir(), "desktop-window.json")
+	return filepath.Join(config.WailsStateDir(), "desktop-window.json")
 }
 
 // loadWindowState reads the saved window geometry. The second return value is

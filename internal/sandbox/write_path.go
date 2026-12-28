@@ -232,12 +232,25 @@ func canonicalDir(path string) string {
 // ProtectedWriteRoots returns the Reasonix state boundary that must stay
 // read-only after a broad ancestor grant. Protecting the parent also covers
 // state files that do not exist when the sandbox starts.
-func ProtectedWriteRoots(stateRoot string) []string {
-	stateRoot = canonicalDir(stateRoot)
-	if stateRoot == "" {
-		return nil
+func ProtectedWriteRoots(stateRoots ...string) []string {
+	var roots []string
+	for _, stateRoot := range stateRoots {
+		stateRoot = canonicalDir(stateRoot)
+		if stateRoot == "" {
+			continue
+		}
+		dup := false
+		for _, existing := range roots {
+			if sameWritePath(existing, stateRoot) {
+				dup = true
+				break
+			}
+		}
+		if !dup {
+			roots = append(roots, stateRoot)
+		}
 	}
-	return []string{stateRoot}
+	return roots
 }
 
 // IsProtectedWritePath reports whether abs is a Reasonix session store,

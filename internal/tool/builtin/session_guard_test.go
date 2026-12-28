@@ -359,3 +359,34 @@ func TestBashAppendsSessionDataHint(t *testing.T) {
 		t.Fatalf("bash output has spurious warning:\n%s", out)
 	}
 }
+
+func TestSessionDataGuardGuardsExtraWailsStateRoot(t *testing.T) {
+	root := t.TempDir()
+	wailsRoot := filepath.Join(root, "wails")
+	wailsSession := filepath.Join(wailsRoot, "projects", "-Users-me-proj", "sessions", "x.jsonl")
+	for _, p := range []string{wailsSession, filepath.Join(wailsRoot, "sessions", "cli.jsonl")} {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("{}\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	g := NewSessionDataGuard(root, nil, wailsRoot)
+	for _, target := range []string{
+		wailsSession,
+		filepath.Join(wailsRoot, "sessions", "new.jsonl"),
+		filepath.Join(wailsRoot, "projects", "any-slug", "sessions", "y.jsonl.meta"),
+		filepath.Join(wailsRoot, "desktop-tabs.json"),
+	} {
+		if err := g.Check(target); err == nil {
+			t.Errorf("Check(%q) = nil, want wails-state denial", target)
+		}
+	}
+	if err := g.Check(filepath.Join(root, "projects", "slug", "sessions", "z.jsonl")); err == nil {
+		t.Errorf("shared state root lost protection")
+	}
+	if err := g.Check(filepath.Join(wailsRoot, "projects", "slug", "memory", "a.md")); err != nil {
+		t.Errorf("ordinary wails memory path was denied: %v", err)
+	}
+}

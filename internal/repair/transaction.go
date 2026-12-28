@@ -424,7 +424,8 @@ func validateRepairChange(change RepairChange) error {
 	case strings.HasPrefix(change.Scope, "derived:"):
 		name := change.Scope[len("derived:"):]
 		want, ok := derivedStatePaths()[name]
-		if !ok || target != filepath.Clean(want) {
+		legacy := legacyDerivedStatePaths()[name]
+		if !ok || (target != filepath.Clean(want) && (legacy == "" || target != filepath.Clean(legacy))) {
 			return fmt.Errorf("repair transaction derived-state target is invalid")
 		}
 	default:

@@ -95,7 +95,7 @@ func prepareDesktopDiagnostics(app *App) {
 	if app == nil || version == "dev" {
 		return
 	}
-	root := config.MemoryUserDir()
+	root := config.WailsStateDir()
 	if root == "" {
 		return
 	}
@@ -145,7 +145,7 @@ func initializeLifecycleDiagnostics(app *App) {
 	}
 	tracker := app.lifecycle.tracker
 	if tracker == nil {
-		tracker = newDesktopLifecycleTracker(config.MemoryUserDir(), version, channel)
+		tracker = newDesktopLifecycleTracker(config.WailsStateDir(), version, channel)
 	}
 	enabled := app.diagnosticsTelemetry
 	legacy := repair.NewStartupTracker("").ObservePreviousRun()
