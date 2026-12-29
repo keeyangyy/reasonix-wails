@@ -24,8 +24,7 @@ func repointLegacyDesktopShortcut(s *loadedShortcut, target, installRoot string)
 	if root == "." || root == "" {
 		return false, nil
 	}
-	legacy := filepath.Join(root, "Reasonix.exe")
-	if !sameWindowsPathOrFile(target, legacy) {
+	if !legacyDesktopShortcutTarget(target, root) {
 		return false, nil
 	}
 	newTarget := filepath.Join(root, installlayout.DesktopBinaryName())
@@ -36,12 +35,27 @@ func repointLegacyDesktopShortcut(s *loadedShortcut, target, installRoot string)
 	if err := s.setTargetPath(newTarget); err != nil {
 		return false, err
 	}
-	if iconPath, _, err := s.iconLocation(); err == nil && iconPath != "" && sameWindowsPathOrFile(iconPath, legacy) {
+	if iconPath, _, err := s.iconLocation(); err == nil && iconPath != "" && legacyDesktopShortcutTarget(iconPath, root) {
 		if err := s.setIconLocation(newTarget, 0); err != nil {
 			return false, err
 		}
 	}
 	return true, nil
+}
+
+// legacyDesktopShortcutTarget matches the pre-unification Reasonix.exe
+// entry by file name and parent directory identity, so it still matches
+// after the legacy file is deleted or the shortcut stores an 8.3 path.
+func legacyDesktopShortcutTarget(target, installRoot string) bool {
+	target = filepath.Clean(strings.TrimSpace(target))
+	installRoot = filepath.Clean(strings.TrimSpace(installRoot))
+	if target == "." || target == "" || installRoot == "." || installRoot == "" {
+		return false
+	}
+	if !strings.EqualFold(filepath.Base(target), "Reasonix.exe") {
+		return false
+	}
+	return sameWindowsPathOrFile(filepath.Dir(target), installRoot)
 }
 
 func (s *loadedShortcut) setTargetPath(path string) error {

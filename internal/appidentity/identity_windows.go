@@ -311,9 +311,11 @@ func ownedShortcutTarget(target, installRoot string) bool {
 	if target == "." || target == "" || installRoot == "." || installRoot == "" {
 		return false
 	}
+	if legacyDesktopShortcutTarget(target, installRoot) {
+		return true
+	}
 	for _, candidate := range []string{
 		filepath.Join(installRoot, "reasonix-launcher.exe"),
-		filepath.Join(installRoot, "Reasonix.exe"),
 		filepath.Join(installRoot, "reasonix-wails.exe"),
 	} {
 		if sameWindowsPathOrFile(target, candidate) {
