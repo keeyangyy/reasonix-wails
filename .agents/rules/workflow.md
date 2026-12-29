@@ -31,21 +31,27 @@
 ## PR
 
 - **PR 只审一次 CodeRabbit（先 Draft，CI 先过）**：
-  - 创建 PR 必须用 Draft（`gh pr create --draft`）。draft 期间 CodeRabbit 不审查（全局 `Drafts` 不勾），只运行 CI 与 `pr-metadata`。
+  - 创建 PR 必须用 Draft（`gh pr create --draft`）。draft 期间 CodeRabbit 不审查（外部设置见下），只运行 CI 与 `pr-metadata`。
   - 在 draft 中继续提交，直到 CI `gate` 通过；在此之前不要转 ready，也不要 `@coderabbitai review`。
-  - `gate` 绿后执行 `gh pr ready`，CodeRabbit 自动评审一次（全局 `Incremental review` 已关闭，后续 push 不再自动重审）。
-  - 逐条处理这一轮意见：成立就修，不成立就回复理由并 Resolve conversation；不要反复请求重审。
+  - `gate` 绿后执行 `gh pr ready`，CodeRabbit 自动评审一次；后续 push 不再自动重审。
+  - 逐条处理这一轮意见：成立就修，不成立就回复理由并手动 `Resolve conversation`（不重审时 CodeRabbit 不会自动处理旧线程）；不要反复请求重审。
   - 后续 push 只重跑 CI；最终 `gate` 绿且所有 review thread 已 resolve 后 squash 合并。
-- **CodeRabbit 限流**：公开仓库约 1 次 review/小时（按仓库热度 1–10）。限流就等额度恢复，不要连续重试、反复 `@coderabbitai review` 或重开 PR；可用 `@coderabbitai reviews remaining?` 查询剩余额度。
-- **用户要求跳过 CodeRabbit**：允许跳过。在 PR 描述中加 `@coderabbitai ignore`，自动评审会跳过并让 `CodeRabbit` check 以 skipped 通过；最终 CI 绿即可合并。
-- **文档/发布 PR 跳过 CodeRabbit**：全局 `ignore_title_keywords` 含 `docs`、`release`，标题命中时自动跳过评审并给 skipped check；draft→ready 流程照常。
+  - **完整合并条件**：`gate` 绿 + `CodeRabbit` check 已成功完成（success/neutral/skipped）+ 所有 review thread 已 resolve + 没有 `CHANGES_REQUESTED` 状态的 review。若出现 `CHANGES_REQUESTED`（旧配置或外部设置变化时），thread 全部 resolve 后还需 dismiss 该 review 才能恢复 `CLEAN`；日常组织默认关闭 Automatic approvals，预期不会出现。
+- **CodeRabbit 限流**：CodeRabbit 可能限流（是否限流、剩余额度和恢复时间以平台当前提示为准）。被限流就等待，不要连续重试、反复 `@coderabbitai review` 或重开 PR；可评论 `@coderabbitai reviews remaining?` 查询。
+- **用户要求跳过 CodeRabbit**：允许跳过。在 PR 描述中加 `@coderabbitai ignore`，自动评审会跳过，不等评审结果；最终 CI 绿且 thread 已 resolve 后合并。
+- **文档/发布 PR 跳过 CodeRabbit**：标题命中 `ignore_title_keywords` 时自动跳过评审；draft→ready 流程照常。
+
+**CodeRabbit 外部设置前提（2026-12-30 核对，改动后更新日期）**：
+- 组织默认（Organization settings → Reviews）：Automatic review 开、Incremental review 关、Drafts 不勾、Automatic approvals 关。
+- `ignore_title_keywords` = `docs:`、`docs(`、`release:`（匹配 `docs: ...`、`docs(scope): ...`、`release: ...`）。
+- 核对方式：CodeRabbit 组织设置页 Auto review / General；这些是仓库外状态，仓库无法校验。
 - 一个 PR 一个主题，diff 只含相关文件。
 - **文档 PR 不夹带无关源码**：分类规则以 `scripts/ci-classify-changes.sh` 为准。普通 Markdown（包括 `desktop/`、`sdk/` 内的说明）不触发源码构建；`.github/workflows/**`、`.github/actions/**` 和 CI 分类器及其测试仅触发 `workflow`，其余 `scripts/**` 源码按代码影响处理；`docs/**`、`benchmarks/**` 内源码不能仅凭目录当文档。`desktop/**` 非说明文件触发桌面验证，`sdk/**` 非说明文件触发 SDK，`internal/extension/**` 的源码同时影响根模块与 SDK，普通 Markdown/TXT 说明不触发这些源码检查。未知路径按源码保守处理，混合变更由唯一 `ci.yml` 入口执行所需检查并集。
 - **required 是两个：`gate` 与 `CodeRabbit`（`pr-metadata` 独立运行但非 required）。** `gate` 由单一 PR 入口 `ci.yml`（或手动/定时的 `ci-full.yml`）汇总分类结果：需要执行的 lane 必须 `success`，非适用 lane 必须 `skipped`；`CodeRabbit` 未出结论（pending/cancelled）时同样不能合并。
-- **合并门禁：本 PR 产生的所有 check 必须全部通过。**
+- **合并门禁：required checks 必须全部通过（`gate`、`CodeRabbit`）；`pr-metadata` 非必需，变红时按提示修正但不阻塞合并。**
   - 顶栏应是 `☑️ N/N`（数字随档位变化：docs 约 6、根模块 code 约 20、含 desktop 约 26、full 约 30）。
   - 灰色 `skipped` 在 GitHub 的统计里计入通过，所以可复用工作流内部的子 job 可以用 job 级 `if` 按需跳过；其中 `changes`、`docs-rules`、`gate` 必须成功；分类未选择的顶层 lane 可以 `skipped`，被选择的 lane 必须成功。
-  - 任何红项都要处理：要么修代码，要么修检查本身（判定不合理、误报、flaky）。**不允许带着红合并。**
+  - 任何 required 红项都要处理：要么修代码，要么修检查本身（判定不合理、误报、flaky）。**不允许带着 required 红项合并。**
   - 例外仅限：平台 flake 重跑后恢复、第三方服务故障。例外必须在 PR 里写清原因，且不得长期挂着红。
   - 某项长期红 = 系统性问题（真 bug 或检查设计错），当次解决，不能靠下次。
 - **合并方式只有 squash**；合并后 head 分支自动删除。
@@ -53,11 +59,13 @@
 - 未解决的 review 线程会阻止合并：CodeRabbit 或人工的意见要么修，要么回复理由并 `Resolve conversation`。
 - **CodeRabbit 的意见是参考，不是必须全盘接受**：它可能误报、超出本 PR 范围，或把实现细节穷举进规则。收到 finding 先判断是否成立、是否属于本 PR 范围：成立且相关就修；不成立、范围外或过度细化，就回复理由并 `Resolve conversation`。不要为了让它变绿而改坏设计或扩大 PR。
 - PR 正文写清：改了什么、为什么、影响面、验证方式。
-- 元数据门禁（以脚本为准）：
+- PR 声明（`pr-metadata` 独立检查、非 required，失败仅提示；建议按模板填写）：
+  - 每个 PR 建议填写 `Blast-radius: <local|cross-component|broad> - <reason>`。
   - 缓存敏感改动：`Cache-impact: <none|low|medium|high> - <reason>`、`Cache-guard: <test/command>`。
   - 改 `internal/config/`、`internal/memory/`、`internal/outputstyle/`、`internal/skill/`、`internal/boot/`：`System-prompt-review: <note>`。
   - 用户可见改动：`Documentation-impact: updated - <what>` 或 `none - <why>`。
   - 分隔符必须是 ASCII `-` 或 `:`，不要用 em dash。
+  - 影响范围是否低估由人工审查判断（`.coderabbit.yaml` 已删除，CodeRabbit 不再带自定义 path instruction），不能按文件数量自动推断。
 - 不再向上游提 PR；上游历史 PR 只作参考。
 
 ## 分支清理

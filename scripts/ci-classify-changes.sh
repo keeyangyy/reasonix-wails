@@ -57,7 +57,7 @@ else
           code=true
           if [[ "$path" != benchmarks/* ]]; then desktop=true; fi
         fi ;;
-      *.md|*.mdx|LICENSE|.gitignore|.gitattributes|.editorconfig|.coderabbit.yaml|.github/ISSUE_TEMPLATE/*|.github/pull_request_template.md|.github/labeler.yml|.github/dependabot.yml)
+      *.md|*.mdx|LICENSE|.gitignore|.gitattributes|.editorconfig|.github/ISSUE_TEMPLATE/*|.github/pull_request_template.md|.github/labeler.yml|.github/dependabot.yml)
         : ;;
       .github/*)
         # Other GitHub automation definitions require workflow validation.
