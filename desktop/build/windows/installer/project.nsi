@@ -381,6 +381,10 @@ reasonix_normal_install:
     ; removed here so an upgrade never leaves two release units behind.
     SetOutPath "$INSTDIR"
     !insertmacro wails.files
+    ; Repair taskbar pinned shortcuts that still target the legacy entry before
+    ; removing it; the repair-only run exits before starting Wails.
+    nsExec::ExecToLog '"$INSTDIR\${REASONIX_PORTABLE_ENTRY}" --repair-shortcuts'
+    Pop $0
     ; Drop the legacy Reasonix.exe entry left by pre-unification installs.
     Delete "$INSTDIR\${REASONIX_LEGACY_ENTRY}"
 

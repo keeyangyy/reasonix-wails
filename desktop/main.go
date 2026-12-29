@@ -132,6 +132,9 @@ func prepareDesktopProcess() {
 }
 
 func main() {
+	if repairShortcutsOnly(os.Args[1:]) {
+		os.Exit(runRepairShortcutsOnly())
+	}
 	prepareDesktopProcess()
 	// A self-updated single exe starts while the process it replaced is still
 	// exiting; wait so Wails' single-instance lock does not quit this one.
