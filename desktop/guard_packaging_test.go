@@ -93,7 +93,9 @@ func TestDesktopPackagesPreserveNativePlatformLaunchers(t *testing.T) {
 		`!define REASONIX_UNINST_FINALIZE 'cmd.exe /C copy /Y "%1" "reasonix-uninstall.exe" >NUL'`,
 		`!uninstfinalize '${REASONIX_UNINST_FINALIZE}'`,
 		`File "/oname=uninstall.exe" "${ARG_REASONIX_SIGNED_UNINSTALLER}"`,
-		`Rename "$INSTDIR\${PRODUCT_EXECUTABLE}" "$INSTDIR\${REASONIX_PORTABLE_ENTRY}"`,
+		`!define REASONIX_PORTABLE_ENTRY "reasonix-wails.exe"`,
+		`!define REASONIX_LEGACY_ENTRY "Reasonix.exe"`,
+		`Delete "$INSTDIR\${REASONIX_LEGACY_ENTRY}"`,
 		`CreateShortCut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${REASONIX_PORTABLE_ENTRY}" "" "$INSTDIR\${REASONIX_PORTABLE_ENTRY}" 0`,
 		`CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${REASONIX_PORTABLE_ENTRY}" "" "$INSTDIR\${REASONIX_PORTABLE_ENTRY}" 0`,
 		`StrCmp $ReasonixStageMode "1" reasonix_stage_payload`,
@@ -105,6 +107,7 @@ func TestDesktopPackagesPreserveNativePlatformLaunchers(t *testing.T) {
 	}
 	// The single-exe install must not resurrect the versioned layout it replaces.
 	for _, unwanted := range []string{
+		`Rename "$INSTDIR\${PRODUCT_EXECUTABLE}" "$INSTDIR\${REASONIX_PORTABLE_ENTRY}"`,
 		`FileOpen $0 "$INSTDIR\current.json" w`,
 		`SetOutPath "$INSTDIR\versions\v${INFO_PRODUCTVERSION}"`,
 		`StrCpy $R9 "$INSTDIR\versions\.installer-v${INFO_PRODUCTVERSION}-$R8"`,

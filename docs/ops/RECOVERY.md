@@ -23,12 +23,12 @@ The desktop ships as **one self-contained executable**:
 
 ```text
 InstallRoot/                    # portable: wherever the executable is placed
-  Reasonix.exe                  # installer: %LOCALAPPDATA%\Programs\Reasonix-Wails
+  reasonix-wails.exe            # installer: %LOCALAPPDATA%\Programs\Reasonix-Wails
 ```
 
 It carries the embedded frontend and updates itself in place: the new build is
 downloaded and verified, the running file is renamed aside
-(`Reasonix.exe.reasonix-update-aside-<id>`), the download takes its name, and
+(`reasonix-wails.exe.reasonix-update-aside-<id>`), the download takes its name, and
 the app restarts. A failed swap restores the previous file, so an install never
 ends up half-updated. No launcher, version directory, pointer file or update
 helper is involved.

@@ -115,7 +115,7 @@ func waitForLinuxRendererRecoveryParent() {
 }
 
 func linuxRendererRecoveryJournalPath() string {
-	return filepath.Join(config.MemoryUserDir(), "repair", "linux-renderer-recovery.json")
+	return filepath.Join(config.WailsStateDir(), "repair", "linux-renderer-recovery.json")
 }
 
 func readLinuxRendererRecoveryJournal() (linuxRendererRecoveryJournal, error) {

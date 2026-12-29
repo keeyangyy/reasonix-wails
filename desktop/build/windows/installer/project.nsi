@@ -112,7 +112,8 @@ OutFile "..\..\bin\${INFO_PROJECTNAME}-${ARCH}-installer.exe" # Name of the inst
 !define REASONIX_UPDATE_HELPER "reasonix-update-helper.exe"
 !define REASONIX_GUARD "reasonix-guard.exe"
 !define REASONIX_LAUNCHER "reasonix-launcher.exe"
-!define REASONIX_PORTABLE_ENTRY "Reasonix.exe"
+!define REASONIX_PORTABLE_ENTRY "reasonix-wails.exe"
+!define REASONIX_LEGACY_ENTRY "Reasonix.exe"
 !define REASONIX_LAYOUT_INSTALLER "reasonix-layout-installer.exe"
 !define REASONIX_PAYLOAD_MANIFEST "reasonix-payload.json"
 !define REASONIX_PAYLOAD_SIGNATURE "reasonix-payload.json.minisig"
@@ -303,9 +304,16 @@ check_launcher:
 	FileClose $1
 
 check_portable_entry:
-   IfFileExists "$INSTDIR\${REASONIX_PORTABLE_ENTRY}" 0 done
+   IfFileExists "$INSTDIR\${REASONIX_PORTABLE_ENTRY}" 0 check_legacy_portable_entry
    ClearErrors
    FileOpen $1 "$INSTDIR\${REASONIX_PORTABLE_ENTRY}" a
+   IfErrors locked
+   FileClose $1
+
+check_legacy_portable_entry:
+   IfFileExists "$INSTDIR\${REASONIX_LEGACY_ENTRY}" 0 done
+   ClearErrors
+   FileOpen $1 "$INSTDIR\${REASONIX_LEGACY_ENTRY}" a
    IfErrors locked
    FileClose $1
    Goto done
@@ -366,14 +374,15 @@ reasonix_stage_payload:
     Goto reasonix_section_done
 
 reasonix_normal_install:
-    ; Single-exe install: one self-contained $INSTDIR\Reasonix.exe. It carries
+    ; Single-exe install: one self-contained $INSTDIR\reasonix-wails.exe. It carries
     ; the embedded frontend and replaces itself in place on update, so there is
     ; no launcher, version directory, pointer file or update helper to publish.
     ; The old multi-file layout (launcher / guard / helper / versions) is
     ; removed here so an upgrade never leaves two release units behind.
     SetOutPath "$INSTDIR"
     !insertmacro wails.files
-    Rename "$INSTDIR\${PRODUCT_EXECUTABLE}" "$INSTDIR\${REASONIX_PORTABLE_ENTRY}"
+    ; Drop the legacy Reasonix.exe entry left by pre-unification installs.
+    Delete "$INSTDIR\${REASONIX_LEGACY_ENTRY}"
 
     Delete "$INSTDIR\${REASONIX_UPDATE_HELPER}"
     Delete "$INSTDIR\${REASONIX_GUARD}"
@@ -404,6 +413,7 @@ Section "uninstall"
     Delete "$INSTDIR\${REASONIX_GUARD}"
     Delete "$INSTDIR\${REASONIX_LAUNCHER}"
     Delete "$INSTDIR\${REASONIX_PORTABLE_ENTRY}"
+    Delete "$INSTDIR\${REASONIX_LEGACY_ENTRY}"
     Delete "$INSTDIR\current.json"
     Delete "$INSTDIR\.reasonix-activate.lock"
     RMDir /r "$INSTDIR\versions"
