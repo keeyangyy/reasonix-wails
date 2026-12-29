@@ -27,6 +27,11 @@ body="${CACHE_IMPACT_PR_BODY:-${PR_BODY:-}}"
 if [[ -n "${CACHE_IMPACT_PR_BODY_FILE:-}" ]]; then
   body="$(cat "$CACHE_IMPACT_PR_BODY_FILE")"
 fi
+# Strip CR and HTML comments so template guidance cannot satisfy declarations.
+body="$(printf '%s' "$body" | tr -d '\r')"
+if command -v perl >/dev/null 2>&1; then
+  body="$(printf '%s' "$body" | perl -0777 -pe 's/<!--.*?-->//gs')"
+fi
 
 changed_input=""
 if [[ "$#" -gt 0 ]]; then
@@ -39,13 +44,13 @@ else
   base="${CACHE_IMPACT_BASE_SHA:-${BASE_SHA:-}}"
   head="${CACHE_IMPACT_HEAD_SHA:-${HEAD_SHA:-HEAD}}"
   if [[ -z "$base" ]]; then
-    base="$(git merge-base origin/main-v2 "$head" 2>/dev/null || git merge-base main-v2 "$head")"
+    base="$(git merge-base origin/main "$head" 2>/dev/null || git merge-base main "$head")"
   fi
   diff_base="$base"
   if merge_base="$(git merge-base "$base" "$head" 2>/dev/null)"; then
     diff_base="$merge_base"
   fi
-  changed_input="$(git diff --name-only "$diff_base" "$head")"
+  changed_input="$(git diff --name-only --no-renames "$diff_base" "$head")"
 fi
 
 changed_files=()

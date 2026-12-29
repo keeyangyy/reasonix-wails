@@ -7,7 +7,7 @@
 | 文件 | 触发 | 职责 |
 |---|---|---|
 | `ci.yml` | 所有 PR、push main、手动 | **唯一 CI 入口**；分类后调度必要检查，产生唯一 `gate` |
-| `pr-metadata.yml` | PR opened/synchronize/reopened/edited | 可信元数据工作流（`pull_request` 触发，只 checkout base SHA 跑 base 脚本）；一个 `pr-metadata` Job 顺序执行 docs/cache/Blast Radius 声明检查 |
+| `pr-metadata.yml` | PR opened/synchronize/reopened/edited | 元数据检查（`pull_request` 触发，只读权限；checkout base SHA 后运行 base 脚本）；一个 `pr-metadata` Job 顺序执行 docs/cache/Blast Radius 声明检查（非必需） |
 | `ci-full.yml` | 手动、每日定时 | 全量代码、桌面、SDK、CodeQL 与 memory 回归 |
 | `check-changes.yml` | 入口调用 | 调用分类脚本输出 code / desktop / sdk / workflow / full |
 | `check-docs-rules.yml` | 入口调用 | repolint、发行说明目录检查 |
@@ -20,7 +20,7 @@
 
 ## 分类
 
-- **docs**：普通 Markdown、说明、计划与发行说明，运行 docs-rules + pr-metadata + CodeRabbit + gate。
+- **docs**：普通 Markdown、说明、计划与发行说明，运行 docs-rules + pr-metadata + gate；标题命中 `ignore_title_keywords` 时 CodeRabbit 跳过评审。
 - **workflow**：`.github/workflows/**`、`.github/actions/**`、CI 分类器、PR 元数据校验脚本及其回归测试，运行 actionlint、契约测试与 Actions CodeQL；不运行 Go/Desktop。
 - **code**：普通根模块源码，运行 Go lint、测试、race、coverage 与 CodeQL；根模块可能影响桌面，需验证其编译。
 - **desktop**：`desktop/**` 改动，运行前端及完整桌面回归。
@@ -37,9 +37,9 @@ PR 用 base/head 的 merge-base 比较，而不是对 GitHub 合成的 PR merge 
 - Ruleset required：`gate` 与 `CodeRabbit`；`pr-metadata` 独立运行但不设为 required（提醒用）；无 bypass；只允许 squash；未解决的 review 线程不得合并。Strict status checks 保持关闭。
 - `gate` 只汇总 CI 检查：`changes` 和 `docs-rules` 必须 success；选中的 lint/Go/Desktop/CodeQL/Memory lane 必须 success，未选中的 lane 必须 skipped。PR 元数据不属于此 Gate。
 - `pr-metadata` 是独立检查（非必需），一个 Job 顺序执行 `docs-impact`、`cache-impact` 和 `Blast-radius` 声明验证。它在 PR 创建、提交更新和描述编辑时运行。
-- `pr-metadata.yml` 使用 `pull_request`（公开仓库默认禁止 `pull_request_target`），只 checkout PR base SHA 并执行 base 分支中的可信脚本；禁止 checkout 或执行 PR head 中的不可信代码。其独立 concurrency group 只取消旧的元数据运行，不影响 `ci.yml`。
+- `pr-metadata.yml` 使用 `pull_request`（公开仓库默认禁止 `pull_request_target`），权限只读；checkout PR base SHA 后只执行 base 分支脚本（workflow 定义本身来自 PR head，fork PR 的运行审批由 GitHub 策略约束）。其独立 concurrency group 只取消旧的元数据运行，不影响 `ci.yml`。
 - `docs-impact` 仅在用户可见产品文件变化时要求 Documentation-impact；`cache-impact` 仅在缓存敏感文件变化时要求 Cache-impact / Cache-guard，系统提示词敏感改动还要求 System-prompt-review。
-- 每个 PR 都必须声明 `Blast-radius: local|cross-component|broad - reason`。CI 只验证唯一声明、合法等级和非空理由；影响范围是否低估由 CodeRabbit/人工审查判断，不能按文件数量自动推断。
+- 每个 PR 建议按模板声明 `Blast-radius: local|cross-component|broad - reason`；`pr-metadata` 非必需，只验证唯一声明、合法等级和非空理由，失败仅提示不阻塞。影响范围是否低估由人工审查判断（`.coderabbit.yaml` 已删除，CodeRabbit 不再有自定义 path instruction），不能按文件数量自动推断。
 - 可复用 workflow 内按需跳过不相关任务；Gate 检查预期的 success/skipped，避免漏检。
 - `CodeRabbit` 保持独立必需状态（评审完成状态，不等于 Approve）；不强制 CodeRabbit Approve，意见按现有阻塞机制处理。
 - `metrics` 仅在代码、SDK、工作流改动或 main push 执行；`prune-cache` 只在 main push 执行，均不属于 required gate。
