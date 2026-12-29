@@ -26,6 +26,8 @@ func TestRepairOwnedShortcutRepointsLegacyEntryWithShortRootAlias(t *testing.T) 
 	shortLegacy := filepath.Join(shortRoot, "Reasonix.exe")
 	shortcutPath := filepath.Join(t.TempDir(), "Work.lnk")
 
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	uninitialize, err := initializeCOM()
 	if err != nil {
 		t.Fatal(err)

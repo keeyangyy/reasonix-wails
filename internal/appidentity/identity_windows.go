@@ -183,7 +183,7 @@ func RepairOwnedShortcuts(installRoot string) error {
 	for _, path := range paths {
 		info, err := os.Lstat(path)
 		if err != nil {
-			if !os.IsNotExist(err) && reasonixShortcutName(path) {
+			if !os.IsNotExist(err) {
 				repairErr = errors.Join(repairErr, err)
 			}
 			continue
@@ -191,11 +191,12 @@ func RepairOwnedShortcuts(installRoot string) error {
 		if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
 			continue
 		}
-		owned, changed, err := repairShortcutFile(path, installRoot)
+		_, changed, err := repairShortcutFile(path, installRoot)
 		if err != nil {
-			if owned || reasonixShortcutName(path) {
-				repairErr = errors.Join(repairErr, fmt.Errorf("%s: %w", path, err))
-			}
+			// Taskbar pins can be renamed, so unreadable pins are counted as
+			// repair failures even when ownership could not be determined;
+			// conservative handling keeps the legacy entry for a retry.
+			repairErr = errors.Join(repairErr, fmt.Errorf("%s: %w", path, err))
 			continue
 		}
 		if changed {

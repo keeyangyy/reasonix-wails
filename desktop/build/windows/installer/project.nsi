@@ -389,6 +389,7 @@ reasonix_normal_install:
     nsExec::ExecToLog '"$INSTDIR\${REASONIX_PORTABLE_ENTRY}" --repair-shortcuts'
     Pop $0
     StrCmp $0 "0" reasonix_shortcuts_repaired
+    IfSilent reasonix_keep_legacy_entry
     MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Reasonix could not migrate shortcuts that still point to the old Reasonix.exe entry. Close programs that may lock those shortcuts, then click Retry. Click Cancel to keep Reasonix.exe so those shortcuts keep working." IDRETRY reasonix_repair_shortcuts IDCANCEL reasonix_keep_legacy_entry
     Goto reasonix_repair_shortcuts
   reasonix_keep_legacy_entry:

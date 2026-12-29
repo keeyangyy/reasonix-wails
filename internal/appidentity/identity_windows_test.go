@@ -46,19 +46,7 @@ func TestRepairOwnedShortcutsScansRenamedTaskbarPins(t *testing.T) {
 	createTestShortcut(t, renamed, legacy)
 	createTestShortcut(t, other, otherTarget)
 
-	original := knownFolderPath
-	t.Cleanup(func() { knownFolderPath = original })
-	knownFolderPath = func(id *windows.KNOWNFOLDERID, flags uint32) (string, error) {
-		switch id {
-		case windows.FOLDERID_Desktop:
-			return filepath.Join(roaming, "Desktop"), nil
-		case windows.FOLDERID_Programs:
-			return filepath.Join(roaming, "Programs"), nil
-		case windows.FOLDERID_RoamingAppData:
-			return roaming, nil
-		}
-		return "", nil
-	}
+	fakeKnownFolders(t, roaming)
 
 	if err := RepairOwnedShortcuts(root); err != nil {
 		t.Fatal(err)
@@ -77,6 +65,65 @@ func TestRepairOwnedShortcutsScansRenamedTaskbarPins(t *testing.T) {
 	}
 	if otherID != "" {
 		t.Fatalf("separate install shortcut AppUserModelID = %q, want unchanged", otherID)
+	}
+}
+
+func TestRepairOwnedShortcutsReportsUnreadablePins(t *testing.T) {
+	root := t.TempDir()
+	legacy := filepath.Join(root, "Reasonix.exe")
+	newExe := filepath.Join(root, "reasonix-wails.exe")
+	for _, path := range []string{legacy, newExe} {
+		if err := os.WriteFile(path, []byte("exe"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	roaming := t.TempDir()
+	taskbar := filepath.Join(roaming, "Microsoft", "Internet Explorer", "Quick Launch", "User Pinned", "TaskBar")
+	if err := os.MkdirAll(taskbar, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	renamed := filepath.Join(taskbar, "Work.lnk")
+	broken := filepath.Join(taskbar, "Broken.lnk")
+	if err := os.WriteFile(broken, []byte("not a shell link"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	uninitialize, err := initializeCOM()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer uninitialize()
+	createTestShortcut(t, renamed, legacy)
+	fakeKnownFolders(t, roaming)
+
+	if err := RepairOwnedShortcuts(root); err == nil {
+		t.Fatal("an unreadable pinned shortcut must fail the repair so the legacy entry is kept")
+	}
+	target, _, id := readTestShortcut(t, renamed)
+	if !sameWindowsPathOrFile(target, newExe) {
+		t.Fatalf("owned pin was not repaired alongside the unreadable pin: target = %q, want %q", target, newExe)
+	}
+	if id != AppUserModelID {
+		t.Fatalf("owned pin AppUserModelID = %q, want %q", id, AppUserModelID)
+	}
+}
+
+func fakeKnownFolders(t *testing.T, roaming string) {
+	t.Helper()
+	original := knownFolderPath
+	t.Cleanup(func() { knownFolderPath = original })
+	knownFolderPath = func(id *windows.KNOWNFOLDERID, flags uint32) (string, error) {
+		switch id {
+		case windows.FOLDERID_Desktop:
+			return filepath.Join(roaming, "Desktop"), nil
+		case windows.FOLDERID_Programs:
+			return filepath.Join(roaming, "Programs"), nil
+		case windows.FOLDERID_RoamingAppData:
+			return roaming, nil
+		}
+		return "", nil
 	}
 }
 
@@ -184,6 +231,9 @@ func TestRepairOwnedShortcutPersistsAppUserModelID(t *testing.T) {
 	root := t.TempDir()
 	target := filepath.Join(root, "Reasonix.exe")
 	if err := os.WriteFile(target, []byte("launcher"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "reasonix-wails.exe"), []byte("desktop"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	shortcutPath := filepath.Join(root, "Reasonix.lnk")

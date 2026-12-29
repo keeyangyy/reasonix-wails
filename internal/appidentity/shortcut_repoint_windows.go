@@ -3,6 +3,7 @@
 package appidentity
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,8 +30,11 @@ func repointLegacyDesktopShortcut(s *loadedShortcut, target, installRoot string)
 	}
 	newTarget := filepath.Join(root, installlayout.DesktopBinaryName())
 	info, err := os.Lstat(newTarget)
-	if err != nil || !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
-		return false, nil
+	if err != nil {
+		return false, fmt.Errorf("replacement entry %s: %w", newTarget, err)
+	}
+	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
+		return false, fmt.Errorf("replacement entry %s is not a regular file", newTarget)
 	}
 	if err := s.setTargetPath(newTarget); err != nil {
 		return false, err
