@@ -62,7 +62,7 @@ test("all Linux consumers use the prepared build and reject a failed preparation
 
 const ciWorkflow = workflow("ci");
 test("CI has one Gate for dynamically selected test lanes only", () => {
-  assert.match(ciWorkflow, /pull_request:\s*\n\s+branches: \[main\]\s*\n\s+types: \[opened, synchronize, reopened, ready_for_review\]/);
+  assert.match(ciWorkflow, /pull_request:\s*\n\s+branches: \[main\]\s*\n\s+types: \[opened, synchronize, reopened\]/);
   assert.doesNotMatch(ciWorkflow, /types:.*edited/);
   assert.match(ciWorkflow, /needs: \[changes, docs-rules, lint, go, desktop, codeql, memory\]/);
   assert.doesNotMatch(ciWorkflow, /docs-impact|cache-impact|metadata-gate/);
@@ -132,9 +132,10 @@ test("CI has one Gate for dynamically selected test lanes only", () => {
   }
 });
 
-test("PR metadata is one required job for all relevant PR events", () => {
+test("PR metadata is one job for all relevant PR events", () => {
   const metadata = workflow("pr-metadata");
-  assert.match(metadata, /pull_request_target:[\s\S]*types: \[opened, synchronize, reopened, ready_for_review, edited\]/);
+  assert.match(metadata, /pull_request:[\s\S]*types: \[opened, synchronize, reopened, edited\]/);
+  assert.doesNotMatch(metadata, /^\s*pull_request_target:/m);
   assert.match(metadata, /group: pr-metadata-\$\{\{ github\.event\.pull_request\.number \}\}/);
   assert.match(metadata, /cancel-in-progress: true/);
   assert.match(metadata, /pull-requests: read/);

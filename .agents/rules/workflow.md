@@ -30,10 +30,18 @@
 
 ## PR
 
-- **异步审查要合批处理**：CI 与 CodeRabbit 的结论到达时间不同（CI 约 5–30 分钟，CodeRabbit 约 5 分钟且会基于最新 commit 重审）。先等两边都出结论，再一次性修改提交；中间急着推送只会让两边都重跑，还会让先到的一方基于旧代码重新提意见。
+- **PR 只审一次 CodeRabbit（先 Draft，CI 先过）**：
+  - 创建 PR 必须用 Draft（`gh pr create --draft`）。draft 期间 CodeRabbit 不审查（全局 `Drafts` 不勾），只运行 CI 与 `pr-metadata`。
+  - 在 draft 中继续提交，直到 CI `gate` 通过；在此之前不要转 ready，也不要 `@coderabbitai review`。
+  - `gate` 绿后执行 `gh pr ready`，CodeRabbit 自动评审一次（全局 `Incremental review` 已关闭，后续 push 不再自动重审）。
+  - 逐条处理这一轮意见：成立就修，不成立就回复理由并 Resolve conversation；不要反复请求重审。
+  - 后续 push 只重跑 CI；最终 `gate` 绿且所有 review thread 已 resolve 后 squash 合并。
+- **CodeRabbit 限流**：公开仓库约 1 次 review/小时（按仓库热度 1–10）。限流就等额度恢复，不要连续重试、反复 `@coderabbitai review` 或重开 PR；可用 `@coderabbitai reviews remaining?` 查询剩余额度。
+- **用户要求跳过 CodeRabbit**：允许跳过。在 PR 描述中加 `@coderabbitai ignore`，自动评审会跳过并让 `CodeRabbit` check 以 skipped 通过；最终 CI 绿即可合并。
+- **文档/发布 PR 跳过 CodeRabbit**：全局 `ignore_title_keywords` 含 `docs`、`release`，标题命中时自动跳过评审并给 skipped check；draft→ready 流程照常。
 - 一个 PR 一个主题，diff 只含相关文件。
 - **文档 PR 不夹带无关源码**：分类规则以 `scripts/ci-classify-changes.sh` 为准。普通 Markdown（包括 `desktop/`、`sdk/` 内的说明）不触发源码构建；`.github/workflows/**`、`.github/actions/**` 和 CI 分类器及其测试仅触发 `workflow`，其余 `scripts/**` 源码按代码影响处理；`docs/**`、`benchmarks/**` 内源码不能仅凭目录当文档。`desktop/**` 非说明文件触发桌面验证，`sdk/**` 非说明文件触发 SDK，`internal/extension/**` 的源码同时影响根模块与 SDK，普通 Markdown/TXT 说明不触发这些源码检查。未知路径按源码保守处理，混合变更由唯一 `ci.yml` 入口执行所需检查并集。
-- **required 是两个：`gate` 与 `CodeRabbit`。** `gate` 由单一 PR 入口 `ci.yml`（或手动/定时的 `ci-full.yml`）汇总分类结果：需要执行的 lane 必须 `success`，非适用 lane 必须 `skipped`；`CodeRabbit` 未出结论（pending/cancelled）时同样不能合并。
+- **required 是两个：`gate` 与 `CodeRabbit`（`pr-metadata` 独立运行但非 required）。** `gate` 由单一 PR 入口 `ci.yml`（或手动/定时的 `ci-full.yml`）汇总分类结果：需要执行的 lane 必须 `success`，非适用 lane 必须 `skipped`；`CodeRabbit` 未出结论（pending/cancelled）时同样不能合并。
 - **合并门禁：本 PR 产生的所有 check 必须全部通过。**
   - 顶栏应是 `☑️ N/N`（数字随档位变化：docs 约 6、根模块 code 约 20、含 desktop 约 26、full 约 30）。
   - 灰色 `skipped` 在 GitHub 的统计里计入通过，所以可复用工作流内部的子 job 可以用 job 级 `if` 按需跳过；其中 `changes`、`docs-rules`、`gate` 必须成功；分类未选择的顶层 lane 可以 `skipped`，被选择的 lane 必须成功。
