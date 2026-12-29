@@ -36,7 +36,7 @@
   - `gate` 绿后执行 `gh pr ready`，CodeRabbit 自动评审一次；后续 push 不再自动重审。
   - 逐条处理这一轮意见：成立就修，不成立就回复理由并手动 `Resolve conversation`（不重审时 CodeRabbit 不会自动处理旧线程）；不要反复请求重审。
   - 后续 push 只重跑 CI；最终 `gate` 绿且所有 review thread 已 resolve 后 squash 合并。
-  - **完整合并条件**：`gate` 绿 + 所有 review thread 已 resolve + 没有 `CHANGES_REQUESTED` 状态的 review。若出现 `CHANGES_REQUESTED`（旧配置或外部设置变化时），thread 全部 resolve 后还需 dismiss 该 review 才能恢复 `CLEAN`；日常组织默认关闭 Automatic approvals，预期不会出现。
+  - **完整合并条件**：`gate` 绿 + `CodeRabbit` check 已成功完成（success/neutral/skipped）+ 所有 review thread 已 resolve + 没有 `CHANGES_REQUESTED` 状态的 review。若出现 `CHANGES_REQUESTED`（旧配置或外部设置变化时），thread 全部 resolve 后还需 dismiss 该 review 才能恢复 `CLEAN`；日常组织默认关闭 Automatic approvals，预期不会出现。
 - **CodeRabbit 限流**：CodeRabbit 可能限流（是否限流、剩余额度和恢复时间以平台当前提示为准）。被限流就等待，不要连续重试、反复 `@coderabbitai review` 或重开 PR；可评论 `@coderabbitai reviews remaining?` 查询。
 - **用户要求跳过 CodeRabbit**：允许跳过。在 PR 描述中加 `@coderabbitai ignore`，自动评审会跳过，不等评审结果；最终 CI 绿且 thread 已 resolve 后合并。
 - **文档/发布 PR 跳过 CodeRabbit**：标题命中 `ignore_title_keywords` 时自动跳过评审；draft→ready 流程照常。
