@@ -1,12 +1,16 @@
 name: PR metadata
 
 # Validate PR declarations in a separate workflow so body edits never cancel
-# the expensive CI workflow. Only trusted scripts from the base commit run here.
+# the expensive CI workflow. The job checks out the PR base SHA and runs only
+# base-branch scripts with a read-only token.
+#
+# Uses pull_request, not pull_request_target: GitHub blocks pull_request_target
+# on public repositories by default (workflow execution policy).
 
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review, edited]
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
