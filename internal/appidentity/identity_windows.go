@@ -282,17 +282,27 @@ func repairOwnedShortcut(path, installRoot string) (bool, error) {
 	if !ownedShortcutTarget(target, installRoot) {
 		return false, nil
 	}
+	repointed, err := repointLegacyDesktopShortcut(shortcut, target, installRoot)
+	if err != nil {
+		return false, err
+	}
 	currentID, err := shortcut.appUserModelID()
 	if err != nil {
 		return false, err
 	}
-	if currentID == AppUserModelID {
-		return false, nil
+	if currentID != AppUserModelID {
+		if err := shortcut.setAppUserModelID(AppUserModelID); err != nil {
+			return false, err
+		}
+		return true, nil
 	}
-	if err := shortcut.setAppUserModelID(AppUserModelID); err != nil {
-		return false, err
+	if repointed {
+		if err := shortcut.save(); err != nil {
+			return false, err
+		}
+		return true, nil
 	}
-	return true, nil
+	return false, nil
 }
 
 func ownedShortcutTarget(target, installRoot string) bool {
@@ -443,17 +453,7 @@ func (s *loadedShortcut) setAppUserModelID(id string) error {
 	if err := checkHRESULT("IPropertyStore.Commit", hr); err != nil {
 		return err
 	}
-	pathPtr, err := windows.UTF16PtrFromString(s.path)
-	if err != nil {
-		return err
-	}
-	hr, _, _ = syscall.SyscallN(
-		s.persist.VTable.Save,
-		uintptr(unsafe.Pointer(s.persist)),
-		uintptr(unsafe.Pointer(pathPtr)),
-		1,
-	)
-	return checkHRESULT("IPersistFile.Save", hr)
+	return s.save()
 }
 
 func (s *loadedShortcut) release() {

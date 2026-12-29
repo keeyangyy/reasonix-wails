@@ -1,0 +1,102 @@
+//go:build windows
+
+package appidentity
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+
+	"reasonix/internal/installlayout"
+)
+
+// repointLegacyDesktopShortcut rewrites shortcuts that still point at the
+// pre-unification Reasonix.exe entry to the current desktop binary. Taskbar
+// pinned shortcuts are copies of the .lnk, so recreating the Desktop and Start
+// Menu shortcuts in the installer alone would leave those pins dangling after
+// Reasonix.exe is removed.
+func repointLegacyDesktopShortcut(s *loadedShortcut, target, installRoot string) (bool, error) {
+	root := filepath.Clean(strings.TrimSpace(installRoot))
+	if root == "." || root == "" {
+		return false, nil
+	}
+	legacy := filepath.Join(root, "Reasonix.exe")
+	if !sameWindowsPathOrFile(target, legacy) {
+		return false, nil
+	}
+	newTarget := filepath.Join(root, installlayout.DesktopBinaryName())
+	info, err := os.Lstat(newTarget)
+	if err != nil || !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
+		return false, nil
+	}
+	if err := s.setTargetPath(newTarget); err != nil {
+		return false, err
+	}
+	if iconPath, _, err := s.iconLocation(); err == nil && iconPath != "" && sameWindowsPathOrFile(iconPath, legacy) {
+		if err := s.setIconLocation(newTarget, 0); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+func (s *loadedShortcut) setTargetPath(path string) error {
+	pathPtr, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return err
+	}
+	hr, _, _ := syscall.SyscallN(
+		s.link.VTable.SetPath,
+		uintptr(unsafe.Pointer(s.link)),
+		uintptr(unsafe.Pointer(pathPtr)),
+	)
+	return checkHRESULT("IShellLinkW.SetPath", hr)
+}
+
+func (s *loadedShortcut) iconLocation() (string, int, error) {
+	buffer := make([]uint16, windowsPathBuffer)
+	var index int32
+	hr, _, _ := syscall.SyscallN(
+		s.link.VTable.GetIconLocation,
+		uintptr(unsafe.Pointer(s.link)),
+		uintptr(unsafe.Pointer(&buffer[0])),
+		uintptr(len(buffer)),
+		uintptr(unsafe.Pointer(&index)),
+	)
+	if err := checkHRESULT("IShellLinkW.GetIconLocation", hr); err != nil {
+		return "", 0, err
+	}
+	return windows.UTF16ToString(buffer), int(index), nil
+}
+
+func (s *loadedShortcut) setIconLocation(path string, index int) error {
+	pathPtr, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return err
+	}
+	hr, _, _ := syscall.SyscallN(
+		s.link.VTable.SetIconLocation,
+		uintptr(unsafe.Pointer(s.link)),
+		uintptr(unsafe.Pointer(pathPtr)),
+		uintptr(index),
+	)
+	return checkHRESULT("IShellLinkW.SetIconLocation", hr)
+}
+
+func (s *loadedShortcut) save() error {
+	pathPtr, err := windows.UTF16PtrFromString(s.path)
+	if err != nil {
+		return err
+	}
+	hr, _, _ := syscall.SyscallN(
+		s.persist.VTable.Save,
+		uintptr(unsafe.Pointer(s.persist)),
+		uintptr(unsafe.Pointer(pathPtr)),
+		1,
+	)
+	return checkHRESULT("IPersistFile.Save", hr)
+}

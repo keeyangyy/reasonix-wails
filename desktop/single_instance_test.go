@@ -7,9 +7,6 @@ import (
 	"testing"
 
 	"github.com/wailsapp/wails/v2/pkg/options"
-
-	"reasonix/desktop/internal/instanceidentity"
-	"reasonix/internal/config"
 )
 
 func TestSingleInstanceLockRestoresExistingInstance(t *testing.T) {
@@ -35,7 +32,6 @@ func TestSingleInstanceLockRestoresExistingInstance(t *testing.T) {
 }
 
 func TestSingleInstanceIDScopesToReasonixHome(t *testing.T) {
-	t.Setenv("REASONIX_STATE_HOME", "")
 	first := filepath.Join(t.TempDir(), "first")
 	second := filepath.Join(t.TempDir(), "second")
 	t.Setenv("REASONIX_HOME", first)
@@ -47,20 +43,6 @@ func TestSingleInstanceIDScopesToReasonixHome(t *testing.T) {
 	t.Setenv("REASONIX_HOME", second)
 	if got := singleInstanceID(); got == firstID {
 		t.Fatalf("different data homes produced the same id %q", got)
-	}
-}
-
-func TestSingleInstanceIDFollowsWailsStateDir(t *testing.T) {
-	home := t.TempDir()
-	state := t.TempDir()
-	t.Setenv("REASONIX_HOME", home)
-	t.Setenv("REASONIX_STATE_HOME", state)
-	got := singleInstanceID()
-	if want := instanceidentity.ForHome(config.WailsStateDir()); got != want {
-		t.Fatalf("singleInstanceID() = %q, want WailsStateDir id %q", got, want)
-	}
-	if got == instanceidentity.ForHome(home) {
-		t.Fatalf("singleInstanceID() must not use the shared home: %q", got)
 	}
 }
 
@@ -77,7 +59,6 @@ func TestSingleInstanceIDDoesNotSplitReleaseChannels(t *testing.T) {
 }
 
 func TestSingleInstanceIDResolvesMissingHomeThroughSymlink(t *testing.T) {
-	t.Setenv("REASONIX_STATE_HOME", "")
 	root := t.TempDir()
 	realParent := filepath.Join(root, "real")
 	if err := os.MkdirAll(realParent, 0o755); err != nil {

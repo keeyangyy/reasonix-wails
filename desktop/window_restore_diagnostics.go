@@ -34,7 +34,7 @@ var (
 )
 
 func windowRestoreStatePath() string {
-	return filepath.Join(config.WailsStateDir(), "repair", "window-restore-state.json")
+	return filepath.Join(config.MemoryUserDir(), "repair", "window-restore-state.json")
 }
 
 func writeWindowRestoreState(state windowRestoreState) bool {

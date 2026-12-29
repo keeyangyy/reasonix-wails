@@ -79,7 +79,7 @@ const eventChannel = "agent:event"
 
 const singleInstanceIDPrefix = instanceidentity.Prefix
 
-func singleInstanceID() string { return instanceidentity.ForHome(config.WailsStateDir()) }
+func singleInstanceID() string { return instanceidentity.ForHome(config.ReasonixHomeDir()) }
 
 // PromptHistoryEntry is one user prompt extracted from a session JSONL file.
 // The frontend uses these for ↑/↓ prompt-history navigation.

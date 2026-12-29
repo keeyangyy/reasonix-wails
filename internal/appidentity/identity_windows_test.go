@@ -26,6 +26,7 @@ func TestOwnedShortcutTargetCoversStableAndVersionedEntries(t *testing.T) {
 		{filepath.Join(root, "versions", "v1.20.0", "reasonix-wails.exe"), true},
 		{filepath.Join(root, "versions", "v1.20.0", "reasonix-cli.exe"), false},
 		{filepath.Join(`D:\Apps`, "Reasonix", "reasonix-launcher.exe"), false},
+		{filepath.Join(`D:\Apps`, "Reasonix", "Reasonix.exe"), false},
 	}
 	for _, test := range tests {
 		if got := ownedShortcutTarget(test.target, root); got != test.want {
