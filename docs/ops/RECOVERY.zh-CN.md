@@ -21,11 +21,11 @@ reasonix crash report   # 视构建是否包含而定
 
 ```text
 InstallRoot/                    # 便携版：放在任意位置即可
-  Reasonix.exe                  # 安装版：%LOCALAPPDATA%\Programs\Reasonix-Wails
+  reasonix-wails.exe            # 安装版：%LOCALAPPDATA%\Programs\Reasonix-Wails
 ```
 
 界面已内嵌在这个文件里；它原地自我更新：下载并校验新版本 → 把正在运行的旧文件
-改名让位（`Reasonix.exe.reasonix-update-aside-<id>`）→ 新文件顶替该名字 → 重启。
+改名让位（`reasonix-wails.exe.reasonix-update-aside-<id>`）→ 新文件顶替该名字 → 重启。
 替换失败会把旧文件放回去，不会留下半更新状态。全程没有启动器、版本目录、指针文件
 或更新助手。
 
