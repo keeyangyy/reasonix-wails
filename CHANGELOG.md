@@ -75,6 +75,24 @@ branch.
 
 ### Fixed
 
+- **Windows installed entry:** the installer now ships the built app as
+  `reasonix-wails.exe` instead of renaming it to legacy `Reasonix.exe`;
+  upgrades and uninstalls remove a leftover `Reasonix.exe`. Before copying,
+  `--repair-shortcuts` and startup repair migrate this install root's desktop,
+  Start-menu, and taskbar-pinned shortcuts (including user-renamed pins and
+  8.3 short-path install roots) from `Reasonix.exe` to `reasonix-wails.exe`;
+  other install roots and other apps' shortcuts stay untouched. If repair
+  fails, interactive installs can retry or cancel (keeping `Reasonix.exe` for
+  unmigrated pins), and `/S` silent installs keep the old entry; the old entry
+  is removed only after repair succeeds.
+- **Windows 安装版入口：** 安装器直接释放 `reasonix-wails.exe`，不再重命名为旧版
+  `Reasonix.exe`；升级与卸载会清理残留的 `Reasonix.exe`。安装前通过
+  `--repair-shortcuts` 与启动时修复本安装目录的快捷方式：桌面、开始菜单和任务栏
+  固定项（含用户改名的固定项与 8.3 短路径安装根）的目标与图标从 `Reasonix.exe`
+  迁移到 `reasonix-wails.exe`，其他安装目录与其他应用的快捷方式保持不动。修复
+  失败时，交互安装提供重试/取消（取消则保留 `Reasonix.exe` 让未迁移固定项继续
+  可用），`/S` 静默安装自动保留旧入口；修复成功后才删除旧入口。
+
 - **Relay image input:** ID-only or invalid model metadata now stays unknown.
   Both Desktop model editors expose per-model Auto / On / Off overrides, with
   official protocol limits retained. A separate V2 discovery cache rejects stale
