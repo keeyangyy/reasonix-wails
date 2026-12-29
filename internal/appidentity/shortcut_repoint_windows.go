@@ -35,7 +35,13 @@ func repointLegacyDesktopShortcut(s *loadedShortcut, target, installRoot string)
 	if err := s.setTargetPath(newTarget); err != nil {
 		return false, err
 	}
-	if iconPath, _, err := s.iconLocation(); err == nil && iconPath != "" && legacyDesktopShortcutTarget(iconPath, root) {
+	iconPath, _, err := s.iconLocation()
+	if err != nil {
+		// Do not save a partially migrated shortcut: the caller still has the
+		// legacy entry to retry after the icon location is readable again.
+		return false, err
+	}
+	if iconPath != "" && legacyDesktopShortcutTarget(iconPath, root) {
 		if err := s.setIconLocation(newTarget, 0); err != nil {
 			return false, err
 		}
@@ -55,7 +61,22 @@ func legacyDesktopShortcutTarget(target, installRoot string) bool {
 	if !strings.EqualFold(filepath.Base(target), "Reasonix.exe") {
 		return false
 	}
-	return sameWindowsPathOrFile(filepath.Dir(target), installRoot)
+	return sameWindowsDirectory(filepath.Dir(target), installRoot)
+}
+
+// sameWindowsDirectory compares two directories without requiring equal final
+// path components, so an 8.3 alias such as C:\PROGRA~1\REASON~1 matches the
+// long install root C:\Program Files\Reasonix-Wails through file identity.
+func sameWindowsDirectory(left, right string) bool {
+	left = filepath.Clean(strings.TrimSpace(left))
+	right = filepath.Clean(strings.TrimSpace(right))
+	if left == "." || left == "" || right == "." || right == "" {
+		return false
+	}
+	if strings.EqualFold(left, right) {
+		return true
+	}
+	return sameWindowsFile(left, right)
 }
 
 func (s *loadedShortcut) setTargetPath(path string) error {

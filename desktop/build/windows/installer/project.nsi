@@ -382,11 +382,21 @@ reasonix_normal_install:
     SetOutPath "$INSTDIR"
     !insertmacro wails.files
     ; Repair taskbar pinned shortcuts that still target the legacy entry before
-    ; removing it; the repair-only run exits before starting Wails.
+    ; removing it; the repair-only run exits before starting Wails. Keep the
+    ; legacy entry when the repair did not succeed so unmigrated pins keep
+    ; working.
+  reasonix_repair_shortcuts:
     nsExec::ExecToLog '"$INSTDIR\${REASONIX_PORTABLE_ENTRY}" --repair-shortcuts'
     Pop $0
+    StrCmp $0 "0" reasonix_shortcuts_repaired
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Reasonix could not migrate shortcuts that still point to the old Reasonix.exe entry. Close programs that may lock those shortcuts, then click Retry. Click Cancel to keep Reasonix.exe so those shortcuts keep working." IDRETRY reasonix_repair_shortcuts IDCANCEL reasonix_keep_legacy_entry
+    Goto reasonix_repair_shortcuts
+  reasonix_keep_legacy_entry:
+    Goto reasonix_legacy_entry_kept
+  reasonix_shortcuts_repaired:
     ; Drop the legacy Reasonix.exe entry left by pre-unification installs.
     Delete "$INSTDIR\${REASONIX_LEGACY_ENTRY}"
+  reasonix_legacy_entry_kept:
 
     Delete "$INSTDIR\${REASONIX_UPDATE_HELPER}"
     Delete "$INSTDIR\${REASONIX_GUARD}"

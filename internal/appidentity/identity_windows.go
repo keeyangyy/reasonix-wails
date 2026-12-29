@@ -191,9 +191,9 @@ func RepairOwnedShortcuts(installRoot string) error {
 		if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
 			continue
 		}
-		changed, err := repairOwnedShortcut(path, installRoot)
+		owned, changed, err := repairShortcutFile(path, installRoot)
 		if err != nil {
-			if reasonixShortcutName(path) {
+			if owned || reasonixShortcutName(path) {
 				repairErr = errors.Join(repairErr, fmt.Errorf("%s: %w", path, err))
 			}
 			continue
@@ -236,6 +236,25 @@ func shortcutCandidates(installRoot string) ([]string, error) {
 		return nil
 	}
 
+	addPinnedLinks := func(dir string) error {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			if os.IsNotExist(err) {
+				return nil
+			}
+			return err
+		}
+		for _, entry := range entries {
+			// Users can rename a taskbar pin (for example to "Work.lnk") while
+			// it still targets the legacy entry, so ownership is decided by
+			// inspecting the shortcut target rather than the file name.
+			if entry.IsDir() || !strings.EqualFold(filepath.Ext(entry.Name()), ".lnk") {
+				continue
+			}
+			add(filepath.Join(dir, entry.Name()))
+		}
+		return nil
+	}
 	add(filepath.Join(installRoot, productShortcutName))
 	var resultErr error
 	resultErr = errors.Join(resultErr, addReasonixLinks(installRoot))
@@ -252,7 +271,7 @@ func shortcutCandidates(installRoot string) ([]string, error) {
 		resultErr = errors.Join(resultErr, err)
 	} else {
 		pinned := filepath.Join(roaming, "Microsoft", "Internet Explorer", "Quick Launch", "User Pinned", "TaskBar")
-		resultErr = errors.Join(resultErr, addReasonixLinks(pinned))
+		resultErr = errors.Join(resultErr, addPinnedLinks(pinned))
 	}
 	return paths, resultErr
 }
@@ -269,40 +288,49 @@ func reasonixShortcutName(path string) bool {
 }
 
 func repairOwnedShortcut(path, installRoot string) (bool, error) {
+	_, changed, err := repairShortcutFile(path, installRoot)
+	return changed, err
+}
+
+// repairShortcutFile reports whether the shortcut targets this installation and
+// whether it was rewritten. Ownership is decided before any repair, so callers
+// can report errors for owned shortcuts (including renamed taskbar pins) while
+// ignoring unrelated applications' shortcuts.
+func repairShortcutFile(path, installRoot string) (owned, changed bool, err error) {
 	shortcut, err := loadShortcut(path, stgmReadWrite)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	defer shortcut.release()
 
 	target, err := shortcut.targetPath()
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	if !ownedShortcutTarget(target, installRoot) {
-		return false, nil
+		return false, false, nil
 	}
 	repointed, err := repointLegacyDesktopShortcut(shortcut, target, installRoot)
 	if err != nil {
-		return false, err
+		return true, false, err
 	}
 	currentID, err := shortcut.appUserModelID()
 	if err != nil {
-		return false, err
+		return true, false, err
 	}
 	if currentID != AppUserModelID {
 		if err := shortcut.setAppUserModelID(AppUserModelID); err != nil {
-			return false, err
+			return true, false, err
 		}
-		return true, nil
+		return true, true, nil
 	}
 	if repointed {
 		if err := shortcut.save(); err != nil {
-			return false, err
+			return true, false, err
 		}
-		return true, nil
+		return true, true, nil
 	}
-	return false, nil
+	return true, false, nil
 }
 
 func ownedShortcutTarget(target, installRoot string) bool {

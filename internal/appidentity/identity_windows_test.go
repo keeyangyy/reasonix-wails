@@ -14,6 +14,113 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+func TestRepairOwnedShortcutsScansRenamedTaskbarPins(t *testing.T) {
+	root := t.TempDir()
+	legacy := filepath.Join(root, "Reasonix.exe")
+	newExe := filepath.Join(root, "reasonix-wails.exe")
+	for _, path := range []string{legacy, newExe} {
+		if err := os.WriteFile(path, []byte("exe"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	roaming := t.TempDir()
+	taskbar := filepath.Join(roaming, "Microsoft", "Internet Explorer", "Quick Launch", "User Pinned", "TaskBar")
+	if err := os.MkdirAll(taskbar, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	renamed := filepath.Join(taskbar, "Work.lnk")
+	otherRoot := t.TempDir()
+	otherTarget := filepath.Join(otherRoot, "reasonix-wails.exe")
+	if err := os.WriteFile(otherTarget, []byte("other"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	other := filepath.Join(taskbar, "Other.lnk")
+
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	uninitialize, err := initializeCOM()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer uninitialize()
+	createTestShortcut(t, renamed, legacy)
+	createTestShortcut(t, other, otherTarget)
+
+	original := knownFolderPath
+	t.Cleanup(func() { knownFolderPath = original })
+	knownFolderPath = func(id *windows.KNOWNFOLDERID, flags uint32) (string, error) {
+		switch id {
+		case windows.FOLDERID_Desktop:
+			return filepath.Join(roaming, "Desktop"), nil
+		case windows.FOLDERID_Programs:
+			return filepath.Join(roaming, "Programs"), nil
+		case windows.FOLDERID_RoamingAppData:
+			return roaming, nil
+		}
+		return "", nil
+	}
+
+	if err := RepairOwnedShortcuts(root); err != nil {
+		t.Fatal(err)
+	}
+
+	target, _, id := readTestShortcut(t, renamed)
+	if !sameWindowsPathOrFile(target, newExe) {
+		t.Fatalf("renamed pinned shortcut target = %q, want %q", target, newExe)
+	}
+	if id != AppUserModelID {
+		t.Fatalf("renamed pinned shortcut AppUserModelID = %q, want %q", id, AppUserModelID)
+	}
+	otherGot, _, otherID := readTestShortcut(t, other)
+	if !sameWindowsPathOrFile(otherGot, otherTarget) {
+		t.Fatalf("separate install shortcut target = %q, want %q", otherGot, otherTarget)
+	}
+	if otherID != "" {
+		t.Fatalf("separate install shortcut AppUserModelID = %q, want unchanged", otherID)
+	}
+}
+
+func readTestShortcut(t *testing.T, path string) (target, icon, appUserModelID string) {
+	t.Helper()
+	shortcut, err := loadShortcut(path, stgmReadWrite)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer shortcut.release()
+	target, err = shortcut.targetPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	icon, _, err = shortcut.iconLocation()
+	if err != nil {
+		t.Fatal(err)
+	}
+	appUserModelID, err = shortcut.appUserModelID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return target, icon, appUserModelID
+}
+
+func windowsShortPath(t *testing.T, path string) string {
+	t.Helper()
+	proc := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetShortPathNameW")
+	source, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	buffer := make([]uint16, windowsPathBuffer)
+	n, _, callErr := proc.Call(
+		uintptr(unsafe.Pointer(source)),
+		uintptr(unsafe.Pointer(&buffer[0])),
+		uintptr(len(buffer)),
+	)
+	if n == 0 {
+		t.Fatalf("GetShortPathNameW(%q): %v", path, callErr)
+	}
+	return windows.UTF16ToString(buffer[:n])
+}
+
 func TestOwnedShortcutTargetCoversStableAndVersionedEntries(t *testing.T) {
 	root := filepath.Join(`C:\Program Files`, "Reasonix")
 	tests := []struct {

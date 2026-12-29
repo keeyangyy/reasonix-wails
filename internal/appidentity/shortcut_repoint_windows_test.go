@@ -6,8 +6,61 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
+
+func TestRepairOwnedShortcutRepointsLegacyEntryWithShortRootAlias(t *testing.T) {
+	root := t.TempDir()
+	legacy := filepath.Join(root, "Reasonix.exe")
+	newExe := filepath.Join(root, "reasonix-wails.exe")
+	for _, path := range []string{legacy, newExe} {
+		if err := os.WriteFile(path, []byte("exe"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	shortRoot := windowsShortPath(t, root)
+	if strings.EqualFold(shortRoot, root) {
+		t.Skipf("8.3 short path alias is not available for %q", root)
+	}
+	shortLegacy := filepath.Join(shortRoot, "Reasonix.exe")
+	shortcutPath := filepath.Join(t.TempDir(), "Work.lnk")
+
+	uninitialize, err := initializeCOM()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer uninitialize()
+	createTestShortcut(t, shortcutPath, shortLegacy)
+	shortcut, err := loadShortcut(shortcutPath, stgmReadWrite)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := shortcut.setIconLocation(shortLegacy, 0); err != nil {
+		shortcut.release()
+		t.Fatal(err)
+	}
+	if err := shortcut.save(); err != nil {
+		shortcut.release()
+		t.Fatal(err)
+	}
+	shortcut.release()
+
+	changed, err := repairOwnedShortcut(shortcutPath, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !changed {
+		t.Fatal("shortcut repair with an 8.3 alias install root did not report a change")
+	}
+	target, icon, _ := readTestShortcut(t, shortcutPath)
+	if !sameWindowsPathOrFile(target, newExe) {
+		t.Fatalf("repaired target = %q, want %q", target, newExe)
+	}
+	if !sameWindowsPathOrFile(icon, newExe) {
+		t.Fatalf("repaired icon = %q, want %q", icon, newExe)
+	}
+}
 
 func TestRepairOwnedShortcutRepointsLegacyEntry(t *testing.T) {
 	root := t.TempDir()
