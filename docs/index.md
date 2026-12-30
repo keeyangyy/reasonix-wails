@@ -41,3 +41,4 @@
 - `analysis/` 保存经验证且仍有价值的技术结论；探索过程放在 `research/`；退役但有历史价值的内容放在 `archive/`。
 - 构建时由 [`docs/embed.go`](./embed.go) 嵌入顶层 Markdown，以及 `guide/`、`spec/`、`design/`、`ops/` 中的 Markdown；开发台账、调研、评估和素材目录不进入内置文档语料。
 - `spec/TOOL_CONTRACT.md` 与 `spec/EXTENSION_PROTOCOL.generated.md` 由运行时注册表生成；修改其源文件，不直接编辑生成结果。
+- 临时测试条目：用于验证 CodeRabbit 在关闭 review status 后的评审行为，验证结束后随测试 PR 一起关闭。
