@@ -45,8 +45,10 @@
     - 若出现 `CHANGES_REQUESTED`（旧配置或外部设置变化时），thread 全部 resolve 后还需 dismiss 该 review 才能恢复 `CLEAN`；日常组织默认关闭 Automatic approvals，预期不会出现。
     - **合并前核对（`gh` 只读）**：
       - 门禁结论：`gh pr view <n> --json reviewDecision,statusCheckRollup --jq '{rd:.reviewDecision, cr:[.statusCheckRollup[]|select(.name=="CodeRabbit")|.conclusion]}'` → `rd` 不是 `CHANGES_REQUESTED`；`cr` 为 `SUCCESS` 即已实际评审，`NEUTRAL` 表示限流未评审不能合并，`SKIPPED` 按下一项区分。
-      - `SKIPPED` 的含义：`gh api repos/<owner>/<repo>/pulls/<n>/reviews --jq '[.[].user.login]'` 含 `coderabbitai`（如 `coderabbitai[bot]`）→ 曾成功评审后 push 跳过，可合并；不含时看是否命中例外（标题 `ignore_title_keywords`、PR 描述 `@coderabbitai ignore`、PR 评论的授权跳过留痕），并对照限流痕迹：`gh pr view <n> --json comments --jq '[.comments[]|select(.body|contains("Review limit reached"))]|length'` 或 `gh api repos/<owner>/<repo>/commits/<head>/check-runs --jq '[.check_runs[]|select(.name=="CodeRabbit")|{conclusion,title:.output.title}]'`（`Review rate limited`）；有限流痕迹按限流未评审处理。
-      - 未解决 thread：`gh api graphql -f query='{repository(owner:"<owner>",name:"<repo>"){pullRequest(number:<n>){reviewThreads(first:100){nodes{isResolved}}}}}' --jq '[.data.repository.pullRequest.reviewThreads.nodes[]|select(.isResolved==false)]|length'` → 0。
+      - `SKIPPED` 含义：`gh api --paginate repos/<owner>/<repo>/pulls/<n>/reviews --jq '.[].user.login'` 的输出含 `coderabbitai`（如 `coderabbitai[bot]`）→ 曾成功评审后 push 跳过，可合并；不含时看是否命中例外（标题 `ignore_title_keywords`、PR 描述 `@coderabbitai ignore`、PR 评论的授权跳过留痕），并对照限流痕迹：`gh pr view <n> --json comments --jq '[.comments[]|select(.body|contains("Review limit reached"))]|length'` 或 `gh api repos/<owner>/<repo>/commits/<head>/check-runs --jq '[.check_runs[]|select(.name=="CodeRabbit")|{conclusion,title:.output.title}]'`（`Review rate limited`）；有限流痕迹按限流未评审处理。
+      - 未解决 thread：分页查全部 `reviewThreads`（`first:100` + `after:$endCursor`）：
+        - `gh api graphql --paginate -f query='query($endCursor:String){repository(owner:"<owner>",name:"<repo>"){pullRequest(number:<n>){reviewThreads(first:100,after:$endCursor){pageInfo{hasNextPage endCursor} nodes{isResolved}}}}}'`
+        - 加 `--jq '.data.repository.pullRequest.reviewThreads.nodes[]|select(.isResolved==false)|.isResolved'`：输出为空（无行）→ 0。
 - **CodeRabbit 限流**：CodeRabbit 可能限流（是否限流、剩余额度和恢复时间以平台当前提示为准，不要写死数字）。
   - 被限流时按提示的等待时间等够，不要连续重试或重开 PR；可评论 `@coderabbitai reviews remaining?` 查询。
   - 等够后评论 `@coderabbitai review` 补审一次；若回复 `Already reviewed the last commit. Use @coderabbitai full review to rerun a review of the entire changeset.`，说明当前 head 已评审过，无需补审；需要整轮重审时才用 `@coderabbitai full review`。
