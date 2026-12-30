@@ -42,6 +42,7 @@ PR 用 base/head 的 merge-base 比较，而不是对 GitHub 合成的 PR merge 
 - 每个 PR 建议按模板声明 `Blast-radius: local|cross-component|broad - reason`；`pr-metadata` 非必需，只验证唯一声明、合法等级和非空理由，失败仅提示不阻塞。影响范围是否低估由人工审查判断（`.coderabbit.yaml` 已删除，CodeRabbit 不再有自定义 path instruction），不能按文件数量自动推断。
 - 可复用 workflow 内按需跳过不相关任务；Gate 检查预期的 success/skipped，避免漏检。
 - `CodeRabbit` 保持独立必需状态（评审完成状态，不等于 Approve）；不强制 CodeRabbit Approve，意见按现有阻塞机制处理。
+  - GitHub 的 required check 把 `neutral`/`skipped` 也视为通过；`neutral`（`Review rate limited`）是限流未实际评审，不能只看门禁颜色；合并前按 [workflow.md](workflow.md) 核对 `CodeRabbit` 结论为 `success`（或曾成功评审后的 `skipped`）；`@coderabbitai ignore`、命中 `ignore_title_keywords` 或用户明确授权跳过时，按 [workflow.md](workflow.md) 的例外条款处理。
 - `metrics` 仅在代码、SDK、工作流改动或 main push 执行；`prune-cache` 只在 main push 执行，均不属于 required gate。
 
 ## Release 安全约束
