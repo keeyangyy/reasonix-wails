@@ -3552,9 +3552,11 @@ a[href] {
   padding-right: var(--transcript-inline-pad, 32px);
 }
 .transcript__header {
-  display: flow-root;
-  box-sizing: border-box;
-  width: 100%;
+  position: sticky;
+  top: 0;
+  z-index: var(--z-inline-sticky);
+  height: 0;
+  pointer-events: none;
   padding-left: var(--transcript-inline-pad, 32px);
   padding-right: var(--transcript-inline-pad, 32px);
 }
@@ -3565,10 +3567,15 @@ a[href] {
 }
 .transcript__older-status {
   display: flex;
+  width: fit-content;
+  pointer-events: auto;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-height: 36px;
+  padding: 0 12px;
+  border-radius: 99px;
+  background: var(--bg-elev);
   color: var(--fg-faint);
   font-size: 12px;
 }

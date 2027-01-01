@@ -1,4 +1,5 @@
-const HISTORY_PAGE_TURNS = 60;
+const HISTORY_PAGE_TURNS = 20;
+const HISTORY_PAGE_ENTRIES = 80;
 const HISTORY_JUMP_MAX_TURNS = 500;
 const HISTORY_JUMP_MAX_ENTRIES = 1000;
 
@@ -18,5 +19,5 @@ export function historyPageRequestBudget(
   targetTurn?: number,
 ): { turns: number; entries?: number } {
   const turns = historyTurnsToLoad(startTurn, totalTurns, targetTurn);
-  return targetTurn === undefined ? { turns } : { turns, entries: HISTORY_JUMP_MAX_ENTRIES };
+  return targetTurn === undefined ? { turns, entries: HISTORY_PAGE_ENTRIES } : { turns, entries: HISTORY_JUMP_MAX_ENTRIES };
 }

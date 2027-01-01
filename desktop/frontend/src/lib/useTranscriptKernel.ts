@@ -192,8 +192,8 @@ export function useTranscriptKernel({
     finishGesture(kernel.endUserGesture());
   }, [finishGesture, kernel]);
 
-  const renewGestureLease = useCallback(() => {
-    const current = snapshot();
+  const renewGestureLease = useCallback((currentSnapshot?: TranscriptViewportSnapshot | null) => {
+    const current = currentSnapshot ?? snapshot();
     if (!current) return;
     kernel.renewNativeGesture(current, NATIVE_GESTURE_IDLE_MS, finishGesture);
     refresh();
@@ -220,7 +220,10 @@ export function useTranscriptKernel({
     // Wheel delivery and native scrolling are not synchronous on every Wails
     // engine. Renew the same lease until the final native scroll event so the
     // browser's final position remains authoritative.
-    if (kernel.nativeGestureLeaseActive) renewGestureLease();
+    if (kernel.nativeGestureLeaseActive) {
+      renewGestureLease(current);
+      return towardHistory && kernel.userGestureActive;
+    }
     refresh();
     return towardHistory && kernel.userGestureActive;
   }, [kernel, refresh, renewGestureLease, snapshot]);

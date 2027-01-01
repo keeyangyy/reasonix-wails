@@ -229,6 +229,9 @@ export class TranscriptKernel {
     this.intentValue = atBottom ? "tail" : "reader";
     this.anchorValue = this.intentValue === "tail" ? { kind: "tail" } : this.capture(snapshot);
     this.anchors.set(this.session, this.anchorValue);
+    if (this.deferredStructural && this.deferredStructural.generation === this.generationValue) {
+      this.deferredStructural.anchor = this.anchorValue;
+    }
     return true;
   }
 
@@ -240,8 +243,17 @@ export class TranscriptKernel {
     this.intentValue = "reader";
     this.anchorValue = this.capture(snapshot);
     this.anchors.set(this.session, this.anchorValue);
+    if (this.deferredStructural && this.deferredStructural.generation === this.generationValue) {
+      this.deferredStructural.anchor = this.anchorValue;
+    }
     if (owner === "selection") this.begin("selection", this.anchorValue);
-    else this.cancelActive("user-gesture");
+    else {
+      const activeKind = this.active?.transaction.kind;
+      if (activeKind === "restore" || activeKind === "prepend" || activeKind === "display-change" || activeKind === "composer-resize") {
+        this.deferredStructural = { generation: this.generationValue, kind: activeKind, anchor: this.anchorValue };
+      }
+      this.cancelActive("user-gesture");
+    }
   }
 
   endUserGesture(): ScrollTransaction | null {
