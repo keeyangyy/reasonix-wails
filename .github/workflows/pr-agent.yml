@@ -60,8 +60,9 @@ jobs:
           config.enable_auto_approval: "false"
           pr_code_suggestions.committable_code_suggestions: "false"
 
-          # One summary comment per PR instead of inline threads; skip noise.
-          pr_reviewer.inline_key_issues: "false"
+          # Findings become inline review threads (resolve them like CodeRabbit's);
+          # resolved findings are not re-raised. Skip noise.
+          pr_reviewer.inline_key_issues: "true"
           pr_reviewer.require_ticket_analysis_review: "false"
           pr_reviewer.publish_output_no_suggestions: "false"
 
