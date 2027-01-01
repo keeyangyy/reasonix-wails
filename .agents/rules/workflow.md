@@ -63,7 +63,7 @@
 - **用户要求跳过 CodeRabbit**：允许跳过。在 PR 描述中加 `@coderabbitai ignore`，自动评审会跳过，不等评审结果；最终 CI 绿且 thread 已 resolve 后合并。
 - **文档/发布 PR 跳过 CodeRabbit**：标题命中 `ignore_title_keywords` 时自动跳过评审；draft→ready 流程照常。
 
-- **PR-Agent 辅助审查（测试阶段，非门禁）**：独立 workflow `pr-agent.yml` 在 PR 转 Ready 后自动审查，后续每次 push 都会重审（Draft 阶段不审；fork PR 与 `docs:` / `release:` 标题跳过；见 [ci.md](ci.md)）。意见是参考：成立就修，不成立就回复理由并 `Resolve conversation`，没有意见不处理。PR-Agent 不是 required check、失败不阻塞合并，也不改变本节的 CodeRabbit 流程与限流规则（不能因为 PR-Agent 成功而跳过 CodeRabbit）。
+- **PR-Agent 辅助审查（非 required check）**：独立 workflow `pr-agent.yml` 在 PR 转 Ready 后自动审查，后续每次 push 都会重审（Draft 阶段不审；fork PR 与 `docs:` / `release:` 标题跳过；见 [ci.md](ci.md)）。**有意见就处理，没意见就不管**：行内 review 线程成立就修，不成立就回复理由并 `Resolve conversation`；没有意见、未运行或失败都不要求等待或重跑。意见是参考，不是必须全盘接受（同 CodeRabbit 条款，不要为了让它变绿改坏设计或扩大 PR）。PR-Agent 不是 required check、失败不阻塞合并，也不改变本节的 CodeRabbit 流程与限流规则（CodeRabbit 必须实际评审，不能因为 PR-Agent 成功而跳过）。
 
 **CodeRabbit 外部设置前提（2026-12-30 核对，改动后更新日期）**：
 - 组织默认（Organization settings → Reviews）：Automatic review 开、Incremental review 关、Drafts 不勾、Automatic approvals 关、Review status 关。
@@ -81,7 +81,7 @@
   - 某项长期红 = 系统性问题（真 bug 或检查设计错），当次解决，不能靠下次。
 - **合并方式只有 squash**；合并后 head 分支自动删除。
 - **没有人可以绕过 gate**：ruleset 的 bypass 名单是空的，包括仓库所有者。
-- 未解决的 review 线程会阻止合并：CodeRabbit 或人工的意见要么修，要么回复理由并 `Resolve conversation`。
+- 未解决的 review 线程会阻止合并：CodeRabbit、PR-Agent 或人工的意见要么修，要么回复理由并 `Resolve conversation`。
 - **CodeRabbit 的意见是参考，不是必须全盘接受**：它可能误报、超出本 PR 范围，或把实现细节穷举进规则。收到 finding 先判断是否成立、是否属于本 PR 范围：成立且相关就修；不成立、范围外或过度细化，就回复理由并 `Resolve conversation`。不要为了让它变绿而改坏设计或扩大 PR。
 - PR 正文写清：改了什么、为什么、影响面、验证方式。
 - PR 声明（`pr-metadata` 独立检查、非 required，失败仅提示；建议按模板填写）：

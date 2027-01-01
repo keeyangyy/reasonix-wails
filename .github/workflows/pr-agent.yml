@@ -65,6 +65,7 @@ jobs:
           pr_reviewer.inline_key_issues: "true"
           pr_reviewer.require_ticket_analysis_review: "false"
           pr_reviewer.publish_output_no_suggestions: "false"
+          pr_reviewer.final_update_message: "false"
 
           # Run details in the summary comment: model, tokens, duration, estimated cost.
           config.output_run_details: "true"

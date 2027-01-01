@@ -44,7 +44,7 @@ PR 用 base/head 的 merge-base 比较，而不是对 GitHub 合成的 PR merge 
 - 可复用 workflow 内按需跳过不相关任务；Gate 检查预期的 success/skipped，避免漏检。
 - `CodeRabbit` 保持独立必需状态（评审完成状态，不等于 Approve）；不强制 CodeRabbit Approve，意见按现有阻塞机制处理。
   - GitHub 的 required check 把 `neutral`/`skipped` 也视为通过；`neutral`（`Review rate limited`）是限流未实际评审，不能只看门禁颜色；合并前按 [workflow.md](workflow.md) 核对 `CodeRabbit` 结论为 `success`（或曾成功评审后的 `skipped`）；`@coderabbitai ignore`、命中 `ignore_title_keywords` 或用户明确授权跳过时，按 [workflow.md](workflow.md) 的例外条款处理。
-- PR-Agent 是独立的辅助审查引擎（GitHub Actions + 自有模型 API，secret `PR_AGENT_LLM_API_KEY`），不是 required check，不进入 `gate`；其失败或未运行不影响合并门禁；审查意见按 [workflow.md](workflow.md) 的 PR-Agent 条款处理。
+- PR-Agent 是独立的辅助审查引擎（GitHub Actions + 自有模型 API，secret `PR_AGENT_LLM_API_KEY`），不是 required check，不进入 `gate`；其失败或未运行不影响合并门禁；审查意见按 [workflow.md](workflow.md) 的 PR-Agent 条款处理（行内线程成立就修，不成立回复理由并 Resolve；没有意见则不管）。
 - `metrics` 仅在代码、SDK、工作流改动或 main push 执行；`prune-cache` 只在 main push 执行，均不属于 required gate。
 
 ## Release 安全约束
