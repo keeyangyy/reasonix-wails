@@ -245,5 +245,39 @@ ok(!kernel.observeNativeScroll({ ...snapshot, scrollTop: 900 }),
   "no-op sync and lease renewal preserve the pending writer event provenance");
 kernel.endUserGesture();
 
+// A prepend requested while the user keeps scrolling must settle against the
+// latest visible anchor when the gesture ends, not the anchor captured when the
+// request started.
+{
+  const clock2 = new FakeClock();
+  const scrollWrites: Array<{ offset: number; owner: string }> = [];
+  const kernel2 = new TranscriptKernel({ clock: clock2 });
+  kernel2.connectWriter((request) => {
+    scrollWrites.push({ offset: request.offset, owner: request.owner });
+    return { accepted: true, offset: request.offset, changed: true };
+  });
+  kernel2.replaceSurface("scroll-anchor");
+  const first = { scrollTop: 100, scrollHeight: 4000, clientHeight: 500, visibleBlocks: [{ key: "b1", top: 90, bottom: 200 }] };
+  kernel2.beginUserGesture(first);
+  const deferred = kernel2.begin("prepend", { kind: "block", blockKey: "b1", offsetPx: 10 });
+  ok(deferred === null, "a prepend requested during a gesture defers instead of writing");
+  kernel2.observeNativeScroll({ ...first, scrollTop: 60, visibleBlocks: [{ key: "b2", top: 40, bottom: 160 }] });
+  const resumed = kernel2.endUserGesture();
+  ok(resumed?.kind === "prepend", "ending the gesture resumes the deferred prepend");
+  kernel2.advanceGeometry();
+  if (resumed) kernel2.correctAnchor(resumed, (key) => (key === "b2" ? 500 : undefined));
+  const lastWrite = scrollWrites[scrollWrites.length - 1];
+  ok(lastWrite?.owner === "history-prepend" && lastWrite?.offset === 520,
+    "the resumed prepend keeps the latest visible block anchor and offset");
+
+  const kernel3 = new TranscriptKernel({ clock: new FakeClock() });
+  kernel3.replaceSurface("scroll-pending");
+  const pending = kernel3.begin("prepend", { kind: "block", blockKey: "b3", offsetPx: 0 });
+  kernel3.beginUserGesture({ scrollTop: 300, scrollHeight: 2000, clientHeight: 500, visibleBlocks: [{ key: "b3", top: 280, bottom: 420 }] });
+  const carried = kernel3.endUserGesture();
+  ok(pending?.status === "cancelled" && carried?.kind === "prepend",
+    "a pending prepend cancelled by input is carried into the deferred settlement");
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

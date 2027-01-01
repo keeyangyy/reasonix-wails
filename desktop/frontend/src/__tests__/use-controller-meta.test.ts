@@ -277,9 +277,9 @@ console.log("\nuse controller meta");
 {
   eq(historyTurnsToLoad(941, 1_000, 1), 500, "a distant question jump uses the bounded 500-turn history window");
   eq(historyTurnsToLoad(441, 1_000, 1), 440, "the follow-up jump page reaches the requested turn without overfetching");
-  eq(historyTurnsToLoad(2, 61), 60, "ordinary automatic history loading keeps the standard page size");
+  eq(historyTurnsToLoad(2, 61), 20, "ordinary automatic history loading keeps the smaller page size");
   eq(JSON.stringify(historyPageRequestBudget(941, 1_000, 1)), JSON.stringify({ turns: 500, entries: 1000 }), "a distant jump uses the backend's bounded entry capacity");
-  eq(JSON.stringify(historyPageRequestBudget(2, 61)), JSON.stringify({ turns: 60 }), "ordinary history loading keeps the default entry and byte budgets");
+  eq(JSON.stringify(historyPageRequestBudget(2, 61)), JSON.stringify({ turns: 20, entries: 80 }), "ordinary history loading uses a smaller entry budget for small prepends");
 
   let s = reducer(initialState, {
     type: "event",
