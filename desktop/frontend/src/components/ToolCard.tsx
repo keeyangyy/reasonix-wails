@@ -44,7 +44,7 @@ import { isBatchedReadOnlyTool, isTerminalSubagentPhase, type Item, type Subagen
 import type { Translator } from "../lib/i18n";
 import { ReadOnlyBatch } from "./ReadOnlyBatch";
 import { useWorkProcessPresentation } from "../lib/sessionExperience";
-import { useReasoningExpansionPolicy } from "../lib/reasoningExpansionPolicy";
+import { useFoldExpansionPolicy } from "../lib/reasoningExpansionPolicy";
 import {
   defaultReasoningExpansionOpen,
   expansionPreferenceChanged,
@@ -52,7 +52,7 @@ import {
   type ReasoningExpansionInput,
 } from "../lib/reasoningExpansionState";
 import { useTranscriptUserResizeIntent } from "./TranscriptLayoutIntentContext";
-import { resolveToolCardDefaultOpen } from "../lib/transcriptRowGeometry";
+import { resolveToolRowDefaultOpen } from "../lib/transcriptRowGeometry";
 import type { SearchSourcePresentation } from "../lib/searchSourcesPresentation";
 
 type ToolItem = Extract<Item, { kind: "tool" }>;
@@ -222,7 +222,7 @@ function splitPreview(text: string, n: number): { preview: string; total: number
 // ToolCard renders one tool call. `subcalls` are sub-agent calls nested under a
 // `task` card (their ParentID points at this call); they render inline, live, so
 // the sub-agent's work is visible as it happens.
-export const ToolCard = memo(function ToolCard({ item, subcalls, tabId, displayName }: { item: ToolItem; subcalls?: ToolItem[]; tabId?: string; displayName?: string }) {
+export const ToolCard = memo(function ToolCard({ item, subcalls, tabId, displayName, isLatestTool, isLatestSubagent }: { item: ToolItem; subcalls?: ToolItem[]; tabId?: string; displayName?: string; isLatestTool?: boolean; isLatestSubagent?: boolean }) {
   const t = useT();
   const beginUserResize = useTranscriptUserResizeIntent();
   const nested = subcalls ?? [];
@@ -255,7 +255,8 @@ export const ToolCard = memo(function ToolCard({ item, subcalls, tabId, displayN
       })()
     : "";
   const presentation = useWorkProcessPresentation();
-  const policy = useReasoningExpansionPolicy();
+  const toolPolicy = useFoldExpansionPolicy("tool");
+  const subagentPolicy = useFoldExpansionPolicy("subagent");
   const hasSubagentPreview = Boolean(sp && ((sp.reasoning && presentation.showWhileRunning) || sp.text || sp.notice));
 
   // All tools default to collapsed. Sub-agent tools open while running so the
@@ -269,15 +270,18 @@ export const ToolCard = memo(function ToolCard({ item, subcalls, tabId, displayN
   const liveFollow = presentation.showWhileRunning;
   const toolExpansion: ReasoningExpansionInput = {
     experience: presentation.experience,
-    policy,
-    // A tool card is the newest work item exactly while it is the running one;
-    // a settled card is never the newest, so "newest only" folds it.
+    policy: toolPolicy,
     producing: item.status === "running",
-    isLatest: item.status === "running",
+    isLatest: isLatestTool ?? (item.status === "running"),
     keepExpandedAfterCompletion: presentation.keepExpandedAfterCompletion,
     showWhileRunning: liveFollow,
   };
-  const defaultOpen = resolveToolCardDefaultOpen(item, nested.length, presentation) && defaultReasoningExpansionOpen(toolExpansion);
+  const defaultOpen = resolveToolRowDefaultOpen(
+    item,
+    presentation.experience,
+    toolPolicy,
+    isLatestTool ?? (item.status === "running"),
+  );
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
   const open = userOpen ?? defaultOpen;
   const openRef = useRef(open);
@@ -288,8 +292,9 @@ export const ToolCard = memo(function ToolCard({ item, subcalls, tabId, displayN
   // Markdown only mounts after the user expands the reasoning section.
   const subagentExpansion: ReasoningExpansionInput = {
     ...toolExpansion,
+    policy: subagentPolicy,
     producing: subagentReasoningRunning,
-    isLatest: subagentActive,
+    isLatest: isLatestSubagent ?? subagentActive,
   };
   const [subagentReasoningOpen, setSubagentReasoningOpen] = useState(
     () => defaultReasoningExpansionOpen(subagentExpansion),
@@ -297,14 +302,22 @@ export const ToolCard = memo(function ToolCard({ item, subcalls, tabId, displayN
   const subagentReasoningUserOverridden = useRef(false);
   const previousSubagentReasoningRunning = useRef(subagentReasoningRunning);
   const previousSubagentActive = useRef(subagentActive);
-  const previousPreference = useRef({ experience: presentation.experience, policy });
+  const previousSubagentLatest = useRef(subagentExpansion.isLatest);
+  const previousPreference = useRef({ experience: presentation.experience, subagentPolicy });
   useEffect(() => {
-    const preferenceChanged = expansionPreferenceChanged(previousPreference.current, { experience: presentation.experience, policy });
+    // Only the sub-agent surface owns this preview's default; a tool-surface
+    // policy switch must not drop the user's manual override here.
+    const preferenceChanged = expansionPreferenceChanged(
+      { experience: previousPreference.current.experience, policy: previousPreference.current.subagentPolicy },
+      { experience: presentation.experience, policy: subagentPolicy },
+    );
     const wasRunning = previousSubagentReasoningRunning.current;
     const wasActive = previousSubagentActive.current;
-    previousPreference.current = { experience: presentation.experience, policy };
+    const wasLatest = previousSubagentLatest.current;
+    previousPreference.current = { experience: presentation.experience, subagentPolicy };
     previousSubagentReasoningRunning.current = subagentReasoningRunning;
     previousSubagentActive.current = subagentActive;
+    previousSubagentLatest.current = subagentExpansion.isLatest;
     if (preferenceChanged) {
       // A preference or experience switch re-applies the defaults and drops
       // manual choices so every card lands in one consistent state.
@@ -315,7 +328,7 @@ export const ToolCard = memo(function ToolCard({ item, subcalls, tabId, displayN
     if ((subagentActive && !wasActive) || (subagentReasoningRunning && !wasRunning)) {
       subagentReasoningUserOverridden.current = false;
       const next = reconcileReasoningExpansion(
-        { open: subagentReasoningOpen, userOverridden: false, wasProducing: wasRunning, wasLatest: wasActive },
+        { open: subagentReasoningOpen, userOverridden: false, wasProducing: wasRunning, wasLatest },
         subagentExpansion,
       );
       if (next.open !== subagentReasoningOpen) setSubagentReasoningOpen(next.open);
@@ -325,11 +338,11 @@ export const ToolCard = memo(function ToolCard({ item, subcalls, tabId, displayN
     // A manual toggle outranks the policy for as long as the preference stays.
     if (subagentReasoningUserOverridden.current) return;
     const next = reconcileReasoningExpansion(
-      { open: subagentReasoningOpen, userOverridden: false, wasProducing: wasRunning, wasLatest: wasActive },
+      { open: subagentReasoningOpen, userOverridden: false, wasProducing: wasRunning, wasLatest },
       subagentExpansion,
     );
     if (next.open !== subagentReasoningOpen) setSubagentReasoningOpen(next.open);
-  }, [policy, presentation, presentation.experience, presentation.keepExpandedAfterCompletion, presentation.showWhileRunning, subagentActive, subagentExpansion, subagentReasoningOpen, subagentReasoningRunning]);
+  }, [subagentPolicy, toolPolicy, presentation, presentation.experience, presentation.keepExpandedAfterCompletion, presentation.showWhileRunning, subagentActive, subagentExpansion, subagentReasoningOpen, subagentReasoningRunning]);
   // Lazy-load full tool data from the backend when the card is expanded and
   // the in-memory copy was archived for memory efficiency.
   const [fullData, setFullData] = useState<{ args: string; output?: string; execution?: ToolItem["execution"]; mcpApp?: MCPAppPresentation } | null>(null);

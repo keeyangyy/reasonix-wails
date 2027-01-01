@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { useWorkProcessPresentation } from "../lib/sessionExperience";
-import { useReasoningExpansionPolicy } from "../lib/reasoningExpansionPolicy";
+import { useFoldExpansionPolicy } from "../lib/reasoningExpansionPolicy";
 import {
   defaultReasoningExpansionOpen,
   expansionPreferenceChanged,
@@ -27,7 +27,7 @@ export function InlineAssistantReasoning({
 }: {
   item: AssistantItem;
   autoFollowActive?: boolean;
-  /** Set by the row model: this is the newest reasoning block of the session. */
+  /** Set by the row model: this is the newest reasoning block of its turn. */
   isLatestReasoning?: boolean;
   onManualOpen?: () => void;
 }) {
@@ -35,7 +35,7 @@ export function InlineAssistantReasoning({
   const beginUserResize = useTranscriptUserResizeIntent();
   const live = useContext(LiveStreamContext);
   const presentation = useWorkProcessPresentation();
-  const policy = useReasoningExpansionPolicy();
+  const policy = useFoldExpansionPolicy("thinking");
   // live 拥有这一行，但只有当它确实带着 reasoning 内容时才接管正文：切会话 /
   // 历史页接管的那一瞬 live 可能还是空的，而 item 上已落盘的内容才是用户该看到
   // 的那份。原先无条件以 live 为准，于是折叠头按 item.reasoning 报了「1 段思考」，

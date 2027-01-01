@@ -400,8 +400,11 @@ try {
 
   const denseTab = "single-block-volume-budget";
   const denseEpoch = "single-block-volume-epoch";
+  // Long answers stay outside the short-reply fold so this fixture keeps
+  // exercising the per-block volume budget under the default filter.
+  const denseBody = "长回复".repeat(45);
   const denseMessages = [{ role: "user", content: "dense turn" }, ...Array.from({ length: 65 }, (_, index) => ({
-    role: "assistant", content: `dense answer ${index}`, reasoning: index % 4 === 0 ? `thought ${index}` : undefined,
+    role: "assistant", content: `dense answer ${index} ${denseBody}`, reasoning: index % 4 === 0 ? `thought ${index}` : undefined,
   }))];
   await page.evaluate(({ tabId, messages, epoch }) => window.reasonixReplayProbe.loadHistory(tabId, messages, epoch), {
     tabId: denseTab, messages: denseMessages, epoch: denseEpoch,
@@ -413,10 +416,11 @@ try {
 
   const anchorTab = "auto-window-anchor";
   const anchorEpoch = "auto-window-anchor-epoch";
+  const anchorBody = "长回复".repeat(45);
   const lowVolume = [];
   for (let turn = 0; turn < 2; turn += 1) {
     lowVolume.push({ role: "user", content: `anchor turn ${turn}` });
-    for (let answer = 0; answer < 20; answer += 1) lowVolume.push({ role: "assistant", content: `anchor answer ${turn}-${answer}` });
+    for (let answer = 0; answer < 20; answer += 1) lowVolume.push({ role: "assistant", content: `anchor answer ${turn}-${answer} ${anchorBody}` });
   }
   await page.evaluate(({ tabId, messages, epoch }) => window.reasonixReplayProbe.loadHistory(tabId, messages, epoch), {
     tabId: anchorTab, messages: lowVolume, epoch: anchorEpoch,
@@ -443,7 +447,7 @@ try {
   for (let answer = 0; answer < 45; answer += 1) {
     const turnId = `volume-growth-turn-${answer}`;
     volumeEvents.push({ kind: "turn_started", turnId, seq: volumeSeq++, status: "in_progress", runtimeEpoch: anchorEpoch });
-    volumeEvents.push({ kind: "message", text: `new streamed answer ${answer}`, seq: volumeSeq++, turnId, status: "completed", runtimeEpoch: anchorEpoch });
+    volumeEvents.push({ kind: "message", text: `new streamed answer ${answer} ${anchorBody}`, seq: volumeSeq++, turnId, status: "completed", runtimeEpoch: anchorEpoch });
     volumeEvents.push({ kind: "turn_done", seq: volumeSeq++, turnId, status: "completed", runtimeEpoch: anchorEpoch });
   }
   for (let offset = 0; offset < volumeEvents.length; offset += 15) {

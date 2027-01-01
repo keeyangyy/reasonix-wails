@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { useWorkProcessPresentation } from "../lib/sessionExperience";
-import { useReasoningExpansionPolicy } from "../lib/reasoningExpansionPolicy";
+import { useFoldExpansionPolicy } from "../lib/reasoningExpansionPolicy";
 import {
   defaultReasoningExpansionOpen,
   expansionPreferenceChanged,
@@ -34,7 +34,7 @@ export function AssistantReasoningPanel({
 }) {
   const t = useT();
   const presentation = useWorkProcessPresentation();
-  const policy = useReasoningExpansionPolicy();
+  const policy = useFoldExpansionPolicy("thinking");
   const running = item.streaming && !item.reasoningComplete;
   const followsWhileStreaming = presentation.showWhileRunning || expandWhileStreaming;
   const keepExpanded = presentation.keepExpandedAfterCompletion;

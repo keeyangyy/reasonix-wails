@@ -863,3 +863,67 @@
 :root .settings-center .model-preferences .settings-field__label { font-size: 14px; }
 
 :root .settings-center .settings-page .model-preferences .settings-section__head { flex-direction: row; justify-content: flex-start; text-align: left; }
+
+/* Fold-policy groups in Session Experience settings (lazy settings CSS). */
+.settings-fold-group {
+  display: flex;
+  flex-direction: column;
+  margin-top: 12px;
+  padding: 12px 14px 2px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-elev-2) 55%, var(--bg-elev));
+}
+
+.settings-fold-group__title {
+  color: var(--fg);
+  font-size: var(--font-control-small);
+  font-weight: 650;
+}
+
+.settings-fold-group__hint {
+  margin: 2px 0 6px;
+  color: var(--fg-dim);
+  font-size: var(--font-caption);
+  line-height: 1.45;
+}
+
+.settings-fold-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 424px;
+}
+
+.settings-fold-filter__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg);
+  font-size: var(--font-control-small);
+  cursor: pointer;
+}
+
+.settings-fold-filter__toggle input {
+  accent-color: var(--accent);
+}
+
+.settings-fold-filter__range {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.settings-fold-filter__range input[type="range"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.settings-fold-filter__value {
+  flex: 0 0 auto;
+  color: var(--fg-dim);
+  font-size: var(--font-control-small);
+  font-variant-numeric: tabular-nums;
+}
