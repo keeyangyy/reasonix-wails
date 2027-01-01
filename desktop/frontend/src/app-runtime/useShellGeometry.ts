@@ -362,6 +362,7 @@ export function useShellGeometry(input: { appRef: RefObject<HTMLDivElement | nul
 
   return {
     toggleSidebar,
+    anchorAppScrollToChat,
     setExpandedSidebarWidth,
     startSidebarResize,
     resizeSidebarWithKeyboard,

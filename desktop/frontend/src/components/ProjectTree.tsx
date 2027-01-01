@@ -289,6 +289,10 @@ export function ProjectTree({
   }, [disarmPurge]);
   const topicLoadSeqRef = useRef<Record<string, number>>({});
   const topicLoadErrorRef = useRef<Record<string, string>>({});
+  // First-page loads are keyed by their query signature so an expand and the
+  // debounced reload effect cannot issue the same load twice.
+  const topicLoadedSignatureRef = useRef<Record<string, string>>({});
+  const topicInFlightRef = useRef<Record<string, { signature: string; seq: number }>>({});
   const refreshRef = useRef<ProjectTreeRefresh>(async () => {});
   const { trashingTopics, trashingSessions, currentArchiveTombstones, trashTopic, trashSession, purgeTopic, purgeSession } = useProjectTreeArchiveController({
     treeRef, topicLoadSeqRef, topicPageStateRef, updateTopicPageState, refreshRef,
@@ -330,9 +334,9 @@ export function ProjectTree({
     });
   }, []);
 
-  const loadProjectTopicsRef = useRef<(project: ProjectNode, append?: boolean) => Promise<void>>(async () => {});
+  const loadProjectTopicsRef = useRef<(project: ProjectNode, append?: boolean, force?: boolean) => Promise<void>>(async () => {});
 
-  const loadProjectTopics = useCallback(async (project: ProjectNode, append = false) => {
+  const loadProjectTopics = useCallback(async (project: ProjectNode, append = false, force = false) => {
     if (project.kind !== "project" && project.kind !== "global_folder") return;
     const key = project.key;
     const pageState = topicPageStateRef.current[key];
@@ -341,9 +345,27 @@ export function ProjectTree({
     const sortMode = creationTopics ? "updated" : workbenchSortModeRef.current;
     const limit = timeFilter === "10" ? 10 : timeFilter === "20" ? 20 : 50;
     const requestSignature = projectTreeTopicPageSignature(query, timeFilter, sortMode, limit);
+    const inFlight = topicInFlightRef.current[key];
+    if (!append && !force) {
+      if (topicLoadedSignatureRef.current[key] === requestSignature) {
+        // Reusing the resident page: invalidate any older in-flight query.
+        if (inFlight !== undefined && inFlight.signature !== requestSignature) {
+          topicLoadSeqRef.current[key] = (topicLoadSeqRef.current[key] ?? 0) + 1;
+          delete topicInFlightRef.current[key];
+          if (topicPageStateRef.current[key]?.loading) updateTopicPageState(key, { ...topicPageStateRef.current[key], loading: false });
+        }
+        return;
+      }
+      if (inFlight?.signature === requestSignature) return;
+    }
     // Last-query-wins: stale completions cannot overwrite a newer first page.
     const seq = (topicLoadSeqRef.current[key] ?? 0) + 1;
     topicLoadSeqRef.current[key] = seq;
+    if (!append) topicInFlightRef.current[key] = { signature: requestSignature, seq };
+    const settleInFlight = () => {
+      const current = topicInFlightRef.current[key];
+      if (current !== undefined && current.seq === seq) delete topicInFlightRef.current[key];
+    };
     updateTopicPageState(key, { ...pageState, loading: true });
     try {
       const page = await app.ListProjectTopics({
@@ -355,6 +377,7 @@ export function ProjectTree({
         timeFilter: timeFilter === "10" || timeFilter === "20" || timeFilter === "all" ? "" : timeFilter,
         sortMode,
       });
+      settleInFlight();
       if (topicLoadSeqRef.current[key] !== seq) return;
       delete topicLoadErrorRef.current[key];
       if (!projectTreeTopicPageIsFresh(topicRevisionRef.current, key, page.revision)) {
@@ -362,6 +385,7 @@ export function ProjectTree({
         return;
       }
       topicRevisionRef.current[key] = Math.max(topicRevisionRef.current[key] ?? 0, page.revision);
+      if (!append) topicLoadedSignatureRef.current[key] = requestSignature;
       const items = projectTreeWithoutTopics(asArray(page.items), currentArchiveTombstones());
       const completeBaseline = topicCompletePageRef.current[key];
       const preserveCompletePage = page.complete === false && completeBaseline?.signature === requestSignature;
@@ -379,6 +403,7 @@ export function ProjectTree({
         ? { ...topicPageStateRef.current[key], loading: false }
         : { nextCursor: page.nextCursor, loading: false });
     } catch (error) {
+      settleInFlight();
       if (topicLoadSeqRef.current[key] !== seq) return;
       updateTopicPageState(key, { ...topicPageStateRef.current[key], loading: false });
       const message = error instanceof Error ? error.message : String(error);
@@ -402,6 +427,8 @@ export function ProjectTree({
     workbenchSortModeRef.current = sortMode;
     for (const key in topicLoadSeqRef.current) topicLoadSeqRef.current[key] += 1;
     topicPageStateRef.current = {};
+    topicLoadedSignatureRef.current = {};
+    topicInFlightRef.current = {};
     setTopicPageState({});
     setWorkbenchSortMode(sortMode);
     closeMenu();
@@ -417,7 +444,7 @@ export function ProjectTree({
   // Preserve already loaded pages by project key while reconciling pins, so a
   // metadata refresh does not collapse or blank the sidebar.
   const refresh = useCallback(async (options?: ProjectTreeRefreshOptions) => {
-    const reloadRequestedProjects = (projects: ProjectNode[]) => reloadProjectTreeTopics(projects, options, loadProjectTopicsRef.current), catalogStatusGeneration = catalogStatusGenerationRef.current;
+    const reloadRequestedProjects = (projects: ProjectNode[]) => reloadProjectTreeTopics(projects, options, (project) => loadProjectTopicsRef.current(project, false, true)), catalogStatusGeneration = catalogStatusGenerationRef.current;
     try {
       const snapshot = await app.GetProjectTreeSnapshot();
       const rev = snapshot.revision ?? 0, empty = treeRef.current.length === 0;
@@ -499,7 +526,7 @@ export function ProjectTree({
     for (const project of treeRef.current) {
       const key = projectNodeKey(project, 0);
       if (!expanded.has(key)) continue;
-      if (projectTreeEventAffectsFolder(project, affected)) void loadProjectTopics(project);
+      if (projectTreeEventAffectsFolder(project, affected)) void loadProjectTopics(project, false, true);
     }
   }), [expanded, loadProjectTopics, refresh]);
   // Debounce query/timeFilter reloads so typing does not stampede the catalog.
@@ -628,7 +655,7 @@ export function ProjectTree({
       else next.delete(key);
       return next;
     });
-    if (!willCollapse && project) void loadProjectTopics(project);
+    if (!willCollapse && project) void loadProjectTopics(project, false, true);
   };
 
   const folderKeys = useMemo(() => collapsibleFolderKeys(tree), [tree]);

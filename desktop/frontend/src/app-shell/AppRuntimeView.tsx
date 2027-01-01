@@ -91,7 +91,7 @@ export type AppRuntimeViewProps = {
 export function AppRuntimeView(props: AppRuntimeViewProps) {
   const { core, shell, session, navigation, runtime, local } = props;
   const { state, activeTab, activeTabId, t, locale } = core;
-  const { sidebarWorkbench, sidebarCreation, windowsFramelessChrome, managementActive, mainWindowMaximised } = shell;
+  const { sidebarWorkbench, sidebarCreation, windowsFramelessChrome, mainWindowMaximised } = shell;
   const selectQuickTheme = useThemeQuickSwitch();
   const {
     conversationView, visibleRuntimeState, sidebarImDetailConnection,
@@ -124,6 +124,13 @@ export function AppRuntimeView(props: AppRuntimeViewProps) {
     sidebarWorkbench ? "sidebar--workbench" : "",
   ].filter(Boolean).join(" ");
   const startupSplashHold = !activeTabId && state.meta?.ready !== true && !state.meta?.startupErr;
+
+  // Mirror the sidebar toggle's horizontal scroll anchoring so opening or
+  // closing the right dock can't shift the app's scroll offset either.
+  const toggleWorkspacePanel = () => {
+    shellGeometry.anchorAppScrollToChat();
+    session.workspacePanelCommands.toggleWorkspacePanel();
+  };
 
   const layoutStyle = useMemo(
     () =>
@@ -210,7 +217,6 @@ export function AppRuntimeView(props: AppRuntimeViewProps) {
         className={shellClassNames.app}
     >
       <ThemeBackground />
-      {sidebarWorkbench && <div className="app__dock-toggle" inert={managementActive}><DockToggleButton renderable={surfaceWorkspacePanelRenderable} t={t} onToggle={session.workspacePanelCommands.toggleWorkspacePanel} /></div>}
       <div
         ref={layoutRef}
         className={shellClassNames.layout}
@@ -233,7 +239,7 @@ export function AppRuntimeView(props: AppRuntimeViewProps) {
             workspacePanelRenderable={surfaceWorkspacePanelRenderable}
             workspacePanelLabel={surfaceWorkspacePanelRenderable ? t("rightDock.collapse") : t("rightDock.expand")}
             onToggleSidebar={shellGeometry.toggleSidebar}
-            onToggleWorkspacePanel={session.workspacePanelCommands.toggleWorkspacePanel}
+            onToggleWorkspacePanel={toggleWorkspacePanel}
             onTabChange={(id) => void session.tabBarCommands.handleTabChange(id)}
             onTabClose={(id) => void session.tabBarCommands.handleTabClose(id)}
             onTabsClose={(ids, nextActiveTabId) => void session.tabBarCommands.handleTabsClose(ids, nextActiveTabId)}
@@ -299,8 +305,7 @@ export function AppRuntimeView(props: AppRuntimeViewProps) {
               setTasksOpen={local.setTasksOpen}
               onCloseTasks={() => local.setTasksOpen(false)}
               onOpenTaskSession={navigationCommands.openTaskMonitorSession}
-              creation={sidebarCreation}
-              dockToggle={<DockToggleButton renderable={surfaceWorkspacePanelRenderable} t={t} onToggle={session.workspacePanelCommands.toggleWorkspacePanel} />}
+              dockToggle={appChromeHidden ? <DockToggleButton renderable={surfaceWorkspacePanelRenderable} t={t} onToggle={toggleWorkspacePanel} /> : undefined}
             />
           </TopicbarRegion>
 

@@ -1,5 +1,6 @@
 import { PanelLeft, PanelRight, Search } from "lucide-react";
 import { TabBar } from "./TabBar";
+import { PanelToggleButton } from "../app-shell/PanelToggleButton";
 import type { TabMeta } from "../lib/types";
 import { useT } from "../lib/i18n";
 
@@ -90,21 +91,17 @@ export function AppChrome({
         </div>
       )}
       {titlebarDragRail && <span className="app-chrome__drag-rail" aria-hidden="true" />}
-      <button
-        className={[
-          "app-chrome__panel-toggle",
-          "app-chrome__panel-toggle--left",
-          sidebarTogglePressed ? "app-chrome__panel-toggle--pressed" : "",
-          sidebarExpandBlocked ? "app-chrome__panel-toggle--blocked" : "",
-        ].filter(Boolean).join(" ")}
-        type="button"
-        onClick={sidebarExpandBlocked ? undefined : onToggleSidebar}
-        aria-label={sidebarToggleTitle}
-        aria-pressed={!sidebarCollapsed}
-        aria-disabled={sidebarExpandBlocked}
-      >
-        <PanelLeft size={16} />
-      </button>
+      <PanelToggleButton
+        side="left"
+        baseClassName="app-chrome__panel-toggle"
+        label={sidebarToggleTitle}
+        expanded={!sidebarCollapsed}
+        pressed={sidebarTogglePressed}
+        blocked={sidebarExpandBlocked}
+        tooltip={false}
+        icon={<PanelLeft size={16} />}
+        onToggle={onToggleSidebar}
+      />
       {workbenchChrome && (
         <button
           className="app-chrome__workbench-search"
@@ -174,19 +171,16 @@ export function AppChrome({
       )}
 
       {!workspacePanelMaximized && (
-        <button
-          className={[
-            "app-chrome__panel-toggle",
-            "app-chrome__panel-toggle--right",
-            workspacePanelRenderable ? "app-chrome__panel-toggle--active" : "",
-          ].filter(Boolean).join(" ")}
-          type="button"
-          onClick={onToggleWorkspacePanel}
-          aria-label={workspacePanelLabel}
-          aria-pressed={workspacePanelRenderable}
-        >
-          <PanelRight size={16} />
-        </button>
+        <PanelToggleButton
+          side="right"
+          baseClassName="app-chrome__panel-toggle"
+          label={workspacePanelLabel}
+          expanded={workspacePanelRenderable}
+          highlight={workspacePanelRenderable}
+          tooltip={false}
+          icon={<PanelRight size={16} />}
+          onToggle={onToggleWorkspacePanel}
+        />
       )}
     </header>
   );

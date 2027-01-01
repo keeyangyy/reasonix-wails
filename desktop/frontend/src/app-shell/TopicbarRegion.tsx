@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-import { PanelLeft } from "lucide-react";
-import { Tooltip } from "../components/Tooltip";
+import { PanelToggleButton } from "./PanelToggleButton";
 import { WorktreeBadge } from "../components/WorktreeBadge";
 
 export type TopicbarView = {
@@ -36,16 +35,15 @@ export function TopicbarRegion({ view, commands, children }: {
       event.currentTarget.focus({ preventScroll: true });
       commands.openAutomation();
     }}>{view.automationReturnLabel}</button>}
-    {view.chromeHidden && <Tooltip label={sidebar.title}>
-      <button className={[
-        "topicbar__chrome-btn", sidebar.blocked ? "topicbar__chrome-btn--blocked" : "",
-        sidebar.pressed ? "topicbar__chrome-btn--pressed" : "",
-      ].filter(Boolean).join(" ")} type="button"
-        onClick={sidebar.blocked ? undefined : commands.toggleSidebar}
-        aria-label={sidebar.title} aria-pressed={!sidebar.collapsed} aria-disabled={sidebar.blocked}>
-        <PanelLeft size={15} />
-      </button>
-    </Tooltip>}
+    {view.chromeHidden && <PanelToggleButton
+      side="left"
+      baseClassName="topicbar__chrome-btn"
+      label={sidebar.title}
+      expanded={!sidebar.collapsed}
+      pressed={sidebar.pressed}
+      blocked={sidebar.blocked}
+      onToggle={commands.toggleSidebar}
+    />}
     <div className="topicbar__identity">
       <div className="topicbar__title-row">
         {title.editing ? <div className="topicbar__title-edit">
