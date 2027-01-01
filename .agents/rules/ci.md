@@ -17,6 +17,7 @@
 | `check-codeql.yml` | 入口调用 | 按涉及语言运行 CodeQL |
 | `check-memory.yml` | main push、手动/定时 full、full PR | 内存筛查；Release 不重复执行 |
 | `pr-auto-label.yml` | 每个 PR | 自动标签（独立辅助流程） |
+| `pr-agent.yml` | 非 draft PR 的 `opened` / `reopened` / `ready_for_review` / `synchronize`（跳过 fork 与 `docs:` / `release:` 标题） | PR-Agent 辅助审查（独立辅助流程，非 required） |
 
 ## 分类
 
@@ -43,6 +44,7 @@ PR 用 base/head 的 merge-base 比较，而不是对 GitHub 合成的 PR merge 
 - 可复用 workflow 内按需跳过不相关任务；Gate 检查预期的 success/skipped，避免漏检。
 - `CodeRabbit` 保持独立必需状态（评审完成状态，不等于 Approve）；不强制 CodeRabbit Approve，意见按现有阻塞机制处理。
   - GitHub 的 required check 把 `neutral`/`skipped` 也视为通过；`neutral`（`Review rate limited`）是限流未实际评审，不能只看门禁颜色；合并前按 [workflow.md](workflow.md) 核对 `CodeRabbit` 结论为 `success`（或曾成功评审后的 `skipped`）；`@coderabbitai ignore`、命中 `ignore_title_keywords` 或用户明确授权跳过时，按 [workflow.md](workflow.md) 的例外条款处理。
+- PR-Agent 是独立的辅助审查引擎（GitHub Actions + 自有模型 API，secret `PR_AGENT_LLM_API_KEY`），不是 required check，不进入 `gate`；其失败或未运行不影响合并门禁；审查意见按 [workflow.md](workflow.md) 的 PR-Agent 条款处理。
 - `metrics` 仅在代码、SDK、工作流改动或 main push 执行；`prune-cache` 只在 main push 执行，均不属于 required gate。
 
 ## Release 安全约束

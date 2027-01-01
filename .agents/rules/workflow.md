@@ -63,6 +63,8 @@
 - **用户要求跳过 CodeRabbit**：允许跳过。在 PR 描述中加 `@coderabbitai ignore`，自动评审会跳过，不等评审结果；最终 CI 绿且 thread 已 resolve 后合并。
 - **文档/发布 PR 跳过 CodeRabbit**：标题命中 `ignore_title_keywords` 时自动跳过评审；draft→ready 流程照常。
 
+- **PR-Agent 辅助审查（测试阶段，非门禁）**：独立 workflow `pr-agent.yml` 在 PR 转 Ready 后自动审查，后续每次 push 都会重审（Draft 阶段不审；fork PR 与 `docs:` / `release:` 标题跳过；见 [ci.md](ci.md)）。意见是参考：成立就修，不成立就回复理由并 `Resolve conversation`，没有意见不处理。PR-Agent 不是 required check、失败不阻塞合并，也不改变本节的 CodeRabbit 流程与限流规则（不能因为 PR-Agent 成功而跳过 CodeRabbit）。
+
 **CodeRabbit 外部设置前提（2026-12-30 核对，改动后更新日期）**：
 - 组织默认（Organization settings → Reviews）：Automatic review 开、Incremental review 关、Drafts 不勾、Automatic approvals 关、Review status 关。
 - 实测（2026-12-30）：Review status 关不影响正常评审/评分/行内评论，`recent_review_status` 行和限流提示仍会出现；push 后不覆盖 summary 由 Incremental review 关（check 变 `skipped`）保证。
