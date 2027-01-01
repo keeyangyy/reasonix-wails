@@ -3,12 +3,12 @@
 // UI regression for the three-state reasoning expansion policy, driven through
 // the real virtual row model:
 //   all-collapsed — every reasoning block folds to its one-line summary.
-//   latest-only   — only the newest reasoning block of the session opens; an
-//                   older turn's last block is NOT the newest one, and the
-//                   newest block stays open once the generation ends.
+//   latest-only   — only the newest reasoning block of each turn opens; an
+//                   older block in the same turn folds, and the newest block
+//                   stays open once the generation ends.
 //   all-expanded  — every block opens.
 //
-// "Newest" comes from the row model's global ordering, never from a block's
+// "Newest" comes from the row model's per-turn ordering, never from a block's
 // own `streaming` flag, and a manual toggle is never overwritten by streaming
 // token updates. The Deep experience outranks the policy entirely.
 //
@@ -74,11 +74,13 @@ const history: Item[] = [
 ];
 
 try {
-  // ── latest-only: only the newest block of the whole session opens ──────────
+  // ── latest-only: the newest reasoning block of each turn opens ────────────
   await act(async () => { setReasoningExpansionPolicy("latest-only"); });
   await harness.render(history);
-  ok(onlyOpen("third thought"), "latest-only opens only the newest reasoning block of the session");
-  ok(!openReasoningTexts().some((text) => text.includes("second thought")), "an older turn's last block is not mistaken for the newest one");
+  const perTurnOpen = openReasoningTexts();
+  ok(perTurnOpen.length === 2 && perTurnOpen.some((text) => text.includes("second thought")) && perTurnOpen.some((text) => text.includes("third thought")),
+    "latest-only opens the newest reasoning block of each turn");
+  ok(!perTurnOpen.some((text) => text.includes("first thought")), "an older reasoning block in the same turn stays folded");
   ok(container.querySelectorAll(".turn-collapse__reasoning-phase").length === 3, "all three reasoning blocks render");
 
   // ── all-collapsed folds everything ────────────────────────────────────────
@@ -98,7 +100,9 @@ try {
   ok(openCount() === 0, "switching to all-collapsed folds blocks already on screen");
   await act(async () => { setReasoningExpansionPolicy("latest-only"); });
   await harness.render(history);
-  ok(onlyOpen("third thought"), "switching back to latest-only re-opens only the newest block");
+  const switchedBack = openReasoningTexts();
+  ok(switchedBack.length === 2 && switchedBack.some((text) => text.includes("second thought")) && switchedBack.some((text) => text.includes("third thought")),
+    "switching back to latest-only re-opens the newest block of each turn");
 
   // ── live streaming: the producing block opens, older ones fold ────────────
   const streaming: Item[] = [

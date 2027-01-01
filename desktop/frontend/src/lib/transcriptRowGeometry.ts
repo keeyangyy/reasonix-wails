@@ -1,4 +1,6 @@
 import type { ResolvedReasoningDisplayMode } from "./reasoningDisplayPreference";
+import type { ReasoningExpansionPolicy } from "./reasoningExpansionPolicy";
+import { defaultReasoningExpansionOpen } from "./reasoningExpansionState";
 import type { SessionExperience, WorkProcessPresentation } from "./sessionExperience";
 import { estimateTranscriptTextHeight } from "./transcriptRowEstimates";
 import type { TranscriptRow, ToolItem } from "./transcriptRows";
@@ -88,6 +90,28 @@ export function resolveToolCardDefaultOpen(
     || (liveFollow && Boolean(item.subagentProgress) && item.status === "running")
     || (liveFollow && subagentReasoningRunning)
     || keepSubagentReasoningExpanded;
+}
+
+/**
+ * Shared default-open decision for a tool card row: the virtual row model and
+ * ToolCard both use this so the estimated layout variant (tool-expanded /
+ * tool-collapsed) follows the active tool-surface fold policy and the per-turn
+ * newest tool instead of drifting from the rendered card.
+ */
+export function resolveToolRowDefaultOpen(
+  item: ToolItem,
+  sessionExperience: SessionExperience,
+  toolPolicy: ReasoningExpansionPolicy,
+  isLatestTool: boolean,
+): boolean {
+  return defaultReasoningExpansionOpen({
+    experience: sessionExperience,
+    policy: toolPolicy,
+    producing: item.status === "running",
+    isLatest: isLatestTool,
+    keepExpandedAfterCompletion: sessionExperience === "deep",
+    showWhileRunning: true,
+  });
 }
 
 export function isStableCompactTranscriptVariant(

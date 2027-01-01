@@ -92,13 +92,16 @@ export function useTranscriptRowRenderer({
         item={row.item} autoFollowActive={row.autoFollowActive} isLatestReasoning={row.isLatestReasoning}
         onManualOpen={() => onReasoningManualOpen(row.segmentKey)}
       /></div>;
-      case "tool": return <div className="turn-collapse__body"><ToolCard item={row.item} subcalls={subcallsByParent.get(row.item.id)} tabId={tabId} /></div>;
-      case "tool-batch": return <div className="turn-collapse__body"><ReadOnlyBatch items={[...row.items]} subcalls={subcallsByParent} tabId={tabId} /></div>;
-      case "tool-group": return <div className="turn-collapse__body"><ToolGroup kind={row.groupKind} items={[...row.items]} subcalls={subcallsByParent} tabId={tabId} /></div>;
+      case "tool": return <div className="turn-collapse__body"><ToolCard item={row.item} subcalls={subcallsByParent.get(row.item.id)} tabId={tabId} isLatestTool={row.item.id === row.latestToolId} isLatestSubagent={row.item.id === row.latestSubagentId} /></div>;
+      case "tool-batch": return <div className="turn-collapse__body"><ReadOnlyBatch items={[...row.items]} subcalls={subcallsByParent} tabId={tabId} latestToolId={row.latestToolId} latestSubagentId={row.latestSubagentId} /></div>;
+      case "tool-group": return <div className="turn-collapse__body"><ToolGroup kind={row.groupKind} items={[...row.items]} subcalls={subcallsByParent} tabId={tabId} latestToolId={row.latestToolId} latestSubagentId={row.latestSubagentId} /></div>;
       case "phase": return <div className="turn-collapse__body"><PhaseCard id={row.item.id} text={row.item.text} /></div>;
       case "process-notice": return <div className="turn-collapse__body"><NoticeCard item={row.item} /></div>;
       case "compaction": return <CompactionCard item={row.item} />;
-      case "answer": return <LiveAssistantMessage item={assistantAnswerOnly(row.item)} creationMode={creationMode} />;
+      case "answer": {
+        const message = <LiveAssistantMessage item={assistantAnswerOnly(row.item)} creationMode={creationMode} />;
+        return row.inProcessBlock ? <div className="turn-collapse__body">{message}</div> : message;
+      }
       case "notice": {
         if (isSteerNoticeText(row.item.text)) return <SteerCard id={row.item.id} text={row.item.text} />;
         const action = row.item.action === "continue_delivery"

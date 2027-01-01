@@ -135,8 +135,8 @@ arriving mid-turn could only be matched by text or position, which is what made
 duplicate and reordered rows possible.
 
 **Fold groups honour a four-value policy.** A turn's work process folds into the
-"N tools · M thoughts" headers under one of four policies
-(`desktop/frontend/src/lib/processFoldPolicy.ts`):
+"N tools · M thoughts" headers under one of four policies ("Middle process" in
+the settings UI, `desktop/frontend/src/lib/processFoldPolicy.ts`):
 
 | Policy | Behaviour |
 | --- | --- |
@@ -149,10 +149,28 @@ The policy is a frontend-local presentation preference stored in `localStorage`;
 it is deliberately not part of the backend two-mode session-experience contract,
 so it stays inert under "Deep".
 
+**Inner item folding is split per kind.** Thinking, tool and sub-agent items each
+keep their own `all-collapsed` / `latest-only` / `all-expanded` preference in
+`desktop/frontend/src/lib/reasoningExpansionPolicy.ts` (the legacy single policy
+seeds all three on first load). Under `latest-only` the newest item of each kind
+is chosen per turn (plus the item still producing output), never globally across
+turns. All three are inert under Deep.
+
+**Short-reply filtering folds short intermediate answers into the same block.**
+The switch and threshold live in
+`desktop/frontend/src/lib/shortReplyFoldPreference.ts` (enabled by default, 240
+columns, adjustable 30–480 in steps of 10). Only a non-final short answer — one
+followed by later tool work, thinking or another reply (unrelated trailing
+notices do not count) — whose display width is at most the threshold joins the
+current process block as an ordinary in-block assistant message instead of
+splitting the work into two folds. The final reply always stays outside. With
+the filter off the reply stays outside and splits segments as before.
+
 A fold group only renders items the body would actually show. An assistant item
 enters the group stripped to its reasoning, so reasoning presence is what keeps
 it: a row whose reasoning trims to empty is dropped, except for the live row that
-the running turn is still streaming into.
+the running turn is still streaming into (and a short reply folded into the group
+keeps its answer row).
 
 **A steer splits the running turn's work.** Inserting a message mid-turn emits a
 `steer` event and a new `stream_attempt`; the tools and reasoning before it belong

@@ -13,9 +13,11 @@ type ReadOnlyBatchProps = {
   items: ToolItem[];
   subcalls: ReadonlyMap<string, ToolItem[]>;
   tabId?: string;
+  latestToolId?: string;
+  latestSubagentId?: string;
 };
 
-export const ReadOnlyBatch = memo(function ReadOnlyBatch({ items, subcalls, tabId }: ReadOnlyBatchProps) {
+export const ReadOnlyBatch = memo(function ReadOnlyBatch({ items, subcalls, tabId, latestToolId, latestSubagentId }: ReadOnlyBatchProps) {
   const t = useT();
   const beginUserResize = useTranscriptUserResizeIntent();
   const presentation = useWorkProcessPresentation();
@@ -55,7 +57,7 @@ export const ReadOnlyBatch = memo(function ReadOnlyBatch({ items, subcalls, tabI
       </button>
       <div ref={bodyRef} className="readonly-batch__body">
         {items.map((it) => (
-          <ToolCard key={it.id} item={it} subcalls={subcalls.get(it.id)} tabId={tabId} />
+          <ToolCard key={it.id} item={it} subcalls={subcalls.get(it.id)} tabId={tabId} isLatestTool={it.id === latestToolId} isLatestSubagent={it.id === latestSubagentId} />
         ))}
       </div>
     </div>

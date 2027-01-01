@@ -6,25 +6,41 @@
 // the preference pins folds open, and preference switches applying to folds
 // already on screen. This module re-exports that API for its callers.
 
-import { isHostRecoveryGuidance } from "./hostRecoverySteer";
 import { stableStringHash } from "./stableStringHash";
-import { isBatchedReadOnlyTool, isSteerNoticeText, type ExtensionItem, type Item } from "./useController";
+import { isBatchedReadOnlyTool, type ExtensionItem, type Item } from "./useController";
 import { subagentDispatchCount } from "./subagentInventory";
 import { appendTurnActionCopyText } from "./turnActionCopy";
 import { isCreationGroupableTool, toolGroupKind, type ToolGroupKind } from "../components/ToolGroup";
 import type { SessionExperience } from "./sessionExperience";
+import type { ReasoningExpansionPolicy } from "./reasoningExpansionPolicy";
 import type { ProcessFoldPolicy } from "./processFoldPolicy";
 import type { ProcessFoldPreference } from "./processFoldPreference";
 import type { ResolvedReasoningDisplayMode } from "./reasoningDisplayPreference";
 import type { TimelineBlock } from "./transcriptTimeline";
+import type { ShortReplyFold } from "./shortReplyFoldPreference";
 import {
   estimateTranscriptRowGeometry,
   resolveReasoningLayoutVariant,
-  resolveToolCardDefaultOpen,
+  resolveToolRowDefaultOpen,
   type TranscriptGeometryEnvironment,
   type TranscriptRowLayoutVariant,
 } from "./transcriptRowGeometry";
 import { defaultFoldOpen, type FoldMap } from "./transcriptFoldPolicy";
+import {
+  assistantReasoningOnly,
+  hashGeometryParts,
+  itemMeasurementVersion,
+  measurementVersionForItems,
+} from "./transcriptItemVersions";
+import {
+  NO_LIVE,
+  partitionTurnItems,
+  type TranscriptLiveFlags,
+  type TurnDisplayParts,
+  type TurnOutsideItem,
+} from "./transcriptPartition";
+export { NO_LIVE, partitionTurnItems, replyDisplayWidth } from "./transcriptPartition";
+export type { TranscriptLiveFlags, TurnDisplayParts, TurnOutsideItem } from "./transcriptPartition";
 // Fold state lives in transcriptFoldPolicy.ts; re-exported here so existing
 // row-model callers (and their tests) keep importing the fold API from the
 // module that builds the rows.
@@ -44,126 +60,6 @@ export type ToolItem = Extract<Item, { kind: "tool" }>;
 export type NoticeItem = Extract<Item, { kind: "notice" }>;
 export type PhaseItem = Extract<Item, { kind: "phase" }>;
 export type CompactionItem = Extract<Item, { kind: "compaction" }>;
-
-// The model only depends on PRESENCE of live text/reasoning (which rows exist
-// and whether folds auto-open), never on the streaming content itself — the
-// row components read the stream through LiveStreamContext. That keeps token
-// updates out of the model rebuild path.
-
-export interface TranscriptLiveFlags {
-  id?: string;
-  hasAnswerText: boolean;
-  hasReasoning: boolean;
-  reasoningComplete?: boolean;
-}
-
-export const NO_LIVE: TranscriptLiveFlags = { hasAnswerText: false, hasReasoning: false };
-
-// ── Turn partitioning ─────────────────────────────────────────────────────────
-
-type TurnOutsideItem = NoticeItem | AssistantItem | ExtensionItem | CompactionItem;
-
-export type TurnDisplayParts = {
-  processItems: Item[];
-  outsideItems: TurnOutsideItem[];
-  /** Original item order, retained while process rows and visible rows are rendered separately. */
-  orderedItems: Item[];
-};
-
-function assistantHasVisibleAnswer(item: AssistantItem, live: TranscriptLiveFlags): boolean {
-  if (item.text.trim() !== "") return true;
-  return live.id === item.id && live.hasAnswerText;
-}
-
-// A reasoning block earns a row only when it has something to show; the renderer
-// trims and returns null otherwise, so a truthy-only test disagreed with it and
-// a whitespace-only `reasoning` (" ") counted as "1 thought" over an empty body.
-
-// Splits a turn by channel, not by position: reasoning, tools, phases, info
-// notices, and compaction cards are process material and fold; every assistant
-// message with answer text is model output addressed to the user and stays
-// outside the fold. Warnings must survive the fold auto-closing on completion,
-// and steers are the user's own words — neither belongs to the model's work
-// process.
-//
-// The turn is returned as ordered segments so the conversation keeps its real
-// timeline: process that ran after an answer or steer opens a new segment
-// (and thus a new fold) instead of being pulled ahead of it. Visible notices do
-// not split the fold, but their positions remain in orderedItems so the row
-// builder can keep them between process runs.
-export function partitionTurnItems(items: readonly Item[], live: TranscriptLiveFlags = NO_LIVE): TurnDisplayParts[] {
-  const segments: TurnDisplayParts[] = [];
-  let current: TurnDisplayParts = { processItems: [], outsideItems: [], orderedItems: [] };
-  let currentHasConversation = false;
-  const flushSegment = () => {
-    if (current.processItems.length === 0 && current.outsideItems.length === 0) return;
-    segments.push(current);
-    current = { processItems: [], outsideItems: [], orderedItems: [] };
-    currentHasConversation = false;
-  };
-  const pushProcess = (item: Item) => {
-    if (currentHasConversation) flushSegment();
-    current.processItems.push(item);
-    current.orderedItems.push(item);
-  };
-  const pushOutside = (item: TurnOutsideItem) => {
-    current.outsideItems.push(item);
-    current.orderedItems.push(item);
-  };
-  for (const item of items) {
-    if (item.kind === "user") continue;
-    if (item.kind === "notice") {
-      if (isHostRecoveryGuidance(item.text)) {
-        continue;
-      }
-      if (isSteerNoticeText(item.text)) {
-        pushOutside(item);
-        currentHasConversation = true;
-      } else if (item.level === "warn" || item.variant === "delivery" || Boolean(item.action) || item.code === "search_sources_not_provided") {
-        pushOutside(item);
-      } else {
-        pushProcess(item);
-      }
-      continue;
-    }
-    if (item.kind === "extension") {
-      // Extension cards carry their own actions and progress — keep them
-      // visible like warnings instead of folding them into the process
-      // collapse, but never treat them as a conversational boundary.
-      pushOutside(item);
-      continue;
-    }
-    if (item.kind === "compaction") {
-      // Compaction is a lifecycle notification, not turn-bound process
-      // detail: render it like a warning so a manual /compact that lands
-      // between turns is visible instead of hiding inside a collapsed
-      // fold (idle turns fold closed and its rows are never mounted).
-      // Never treat it as a conversational boundary either.
-      pushOutside(item);
-      continue;
-    }
-    if (item.kind !== "assistant") {
-      pushProcess(item);
-      continue;
-    }
-    const hasReasoning = item.reasoning.trim() !== "" || (live.id === item.id && live.hasReasoning);
-    if (assistantHasVisibleAnswer(item, live)) {
-      if (hasReasoning) pushProcess(assistantReasoningOnly(item));
-      pushOutside(item);
-      currentHasConversation = true;
-      continue;
-    }
-    if (hasReasoning) pushProcess(item);
-  }
-  flushSegment();
-  return segments;
-}
-
-function assistantReasoningOnly(item: AssistantItem): AssistantItem {
-  const reasoning = { ...item, text: "" };
-  itemMeasurementVersionOverrides.set(reasoning, itemMeasurementVersion(item));
-  return reasoning;
-}
 
 export function turnWorkDurationMs(items: readonly Item[]): number {
   const persisted = items.reduce((ms, it) => {
@@ -186,6 +82,8 @@ export interface SegmentModel {
   processItems: Item[];
   outsideItems: TurnDisplayParts["outsideItems"];
   orderedItems: TurnDisplayParts["orderedItems"];
+  /** Assistant replies folded into this segment's process block (short-reply fold). */
+  foldedReplyIds?: ReadonlySet<string>;
   /** Items the fold body would render (parentId/todo/plan tools filtered out). */
   displayItems: Item[];
   /** Turn-level: the turn renders anything outside its folds. */
@@ -276,9 +174,10 @@ function turnDuplicateDiscriminator(model: TurnModel): string {
 // nothing is worse than no fold. Assistant items reach the fold stripped to
 // their reasoning (answer text renders outside), so reasoning presence is the
 // only thing that keeps them.
-function foldDisplayItems(items: readonly Item[], live: TranscriptLiveFlags, hideReasoning: boolean): Item[] {
+function foldDisplayItems(items: readonly Item[], live: TranscriptLiveFlags, hideReasoning: boolean, foldedReplyIds?: ReadonlySet<string>): Item[] {
   return items.filter((it) => {
     if (it.kind === "assistant") {
+      if (foldedReplyIds?.has(it.id)) return true;
       if (hideReasoning) return false;
       return it.reasoning.trim() !== "" || (live.id === it.id && live.hasReasoning);
     }
@@ -307,6 +206,7 @@ export function buildTurnModels(
   live: TranscriptLiveFlags = NO_LIVE,
   running = false,
   hideReasoning = false,
+  shortReplyFold?: ShortReplyFold,
 ): TurnModel[] {
   const turns: TurnModel[] = [];
   let currentUser: UserItem | undefined;
@@ -338,12 +238,12 @@ export function buildTurnModels(
   for (let index = 0; index < turns.length; index += 1) {
     const model = turns[index];
     model.isActive = running && index === turns.length - 1;
-    const segments = partitionTurnItems(model.turnItems, live);
+    const segments = partitionTurnItems(model.turnItems, live, shortReplyFold);
     const turnHasOutsideContent = segments.some((segment) => segment.outsideItems.length > 0);
     const turnIdentity = turnStableIdentity(model);
     model.segments = segments.map((segment, segmentIndex) => {
       const isLastSegment = segmentIndex === segments.length - 1;
-      const displayItems = foldDisplayItems(segment.processItems, live, hideReasoning);
+      const displayItems = foldDisplayItems(segment.processItems, live, hideReasoning, segment.foldedReplyIds);
       const turnActive = model.isActive && isLastSegment;
       const hasRunningWork = segmentHasRunningWork(displayItems, turnActive, live);
       return {
@@ -361,6 +261,7 @@ export function buildTurnModels(
         processItems: segment.processItems,
         outsideItems: segment.outsideItems,
         orderedItems: segment.orderedItems,
+        foldedReplyIds: segment.foldedReplyIds,
         displayItems,
         hasOutsideContent: turnHasOutsideContent,
         foldActive: model.isActive || hasRunningWork,
@@ -388,13 +289,13 @@ type TranscriptRowContent =
   | { kind: "user"; key: string; item: UserItem; turn: number | undefined }
   | { kind: "process-header"; key: string; segment: SegmentModel; open: boolean }
   | { kind: "reasoning"; key: string; item: AssistantItem; segmentKey: string; autoFollowActive?: boolean; isLatestReasoning?: boolean }
-  | { kind: "tool"; key: string; item: ToolItem }
-  | { kind: "tool-batch"; key: string; items: ToolItem[] }
-  | { kind: "tool-group"; key: string; items: ToolItem[]; groupKind: ToolGroupKind }
+  | { kind: "tool"; key: string; item: ToolItem; latestToolId?: string; latestSubagentId?: string }
+  | { kind: "tool-batch"; key: string; items: ToolItem[]; latestToolId?: string; latestSubagentId?: string }
+  | { kind: "tool-group"; key: string; items: ToolItem[]; groupKind: ToolGroupKind; latestToolId?: string; latestSubagentId?: string }
   | { kind: "phase"; key: string; item: PhaseItem }
   | { kind: "process-notice"; key: string; item: NoticeItem }
   | { kind: "compaction"; key: string; item: CompactionItem }
-  | { kind: "answer"; key: string; item: AssistantItem }
+  | { kind: "answer"; key: string; item: AssistantItem; inProcessBlock?: boolean }
   | { kind: "notice"; key: string; item: NoticeItem }
   | { kind: "extension"; key: string; item: ExtensionItem }
   | { kind: "turn-actions"; key: string; turn: number; text: string };
@@ -405,67 +306,6 @@ export type TranscriptRow = TranscriptRowContent & { layoutVariant?: TranscriptR
  * Optional keeps compatibility with focused tests/extensions that construct
  * a minimal TranscriptRow directly; consumers resolve their safe fallback. */
 export type TranscriptRowWithLayout = TranscriptRowContent & { layoutVariant: TranscriptRowLayoutVariant };
-
-// Derived reasoning-only assistant items intentionally blank the answer text;
-// retain the source semantic version for that projection without caching
-// mutable bridge objects themselves.
-const itemMeasurementVersionOverrides = new WeakMap<object, string>();
-
-function hashGeometryParts(parts: readonly string[]): string {
-  let hash = 2166136261;
-  for (const part of parts) {
-    for (let index = 0; index < part.length; index += 1) {
-      hash ^= part.charCodeAt(index);
-      hash = Math.imul(hash, 16777619);
-    }
-    hash ^= 31;
-    hash = Math.imul(hash, 16777619);
-  }
-  return `${hash >>> 0}:${parts.map((part) => part.length).join(",")}`;
-}
-
-/** Semantic content version: equal projections keep the same geometry even
- * when the controller creates fresh objects for an unrelated UI update. */
-function itemMeasurementVersion(item: Item): string {
-  const override = itemMeasurementVersionOverrides.get(item);
-  if (override) return override;
-  const parts: string[] = [String(item.kind ?? ""), String(item.id ?? "")];
-  // Focused callers and older bridge payloads may provide a minimal item
-  // without the discriminant. Preserve its text in the semantic version so a
-  // late preview -> resolved patch cannot reuse the preview measurement.
-  if (!item.kind) {
-    const legacy = item as unknown as { text?: unknown; reasoning?: unknown; output?: unknown; args?: unknown };
-    parts.push(String(legacy.text ?? ""), String(legacy.reasoning ?? ""), String(legacy.args ?? ""), String(legacy.output ?? ""));
-  }
-  switch (item.kind) {
-    case "user":
-      parts.push(String(item.text ?? ""), String(item.submitText ?? ""), item.failed ? "1" : "0", String(item.createdAt ?? ""));
-      break;
-    case "assistant":
-      parts.push(String(item.text ?? ""), String(item.reasoning ?? ""), item.streaming ? "1" : "0", item.reasoningComplete ? "1" : "0", String(item.reasoningDurationMs ?? ""), String(item.workDurationMs ?? ""), JSON.stringify(item.searchSources ?? []), JSON.stringify(item.memoryCitations ?? []));
-      break;
-    case "phase":
-      parts.push(String(item.text ?? ""));
-      break;
-    case "notice":
-      parts.push(String(item.text ?? ""), String(item.detail ?? ""), String(item.title ?? ""), String(item.level ?? ""), String(item.variant ?? ""), String(item.action ?? ""), String(item.recoveryId ?? ""), JSON.stringify(item.completionSummary ?? {}));
-      break;
-    case "compaction":
-      parts.push(item.pending ? "1" : "0", String(item.trigger ?? ""), String(item.messages ?? ""), String(item.summary ?? ""), String(item.archive ?? ""));
-      break;
-    case "tool":
-      parts.push(String(item.name ?? ""), String(item.args ?? ""), String(item.output ?? ""), String(item.error ?? ""), String(item.status ?? ""), String(item.subject ?? ""), String(item.summary ?? ""), String(item.searchSourcesStatus ?? ""), String(item.searchSummary ?? ""), item.truncated ? "1" : "0", item.dataArchived ? "1" : "0", JSON.stringify(item.fileDiff ?? {}), JSON.stringify(item.execution ?? {}), item.subagentProgress ? JSON.stringify(item.subagentProgress) : "");
-      break;
-    case "extension":
-      parts.push(String(item.surfaceKey ?? ""), String(item.pluginId ?? ""), String(item.surfaceId ?? ""), String(item.generation ?? ""), JSON.stringify(item.card ?? null));
-      break;
-  }
-  return hashGeometryParts(parts);
-}
-
-function measurementVersionForItems(items: readonly Item[]): string {
-  return hashGeometryParts(items.map((item) => itemMeasurementVersion(item)));
-}
 
 export function transcriptRowMeasurementVersion(row: TranscriptRow): string {
   switch (row.kind) {
@@ -494,8 +334,10 @@ function processBodyRows(
   segment: SegmentModel,
   creationMode: boolean,
   sessionExperience: SessionExperience,
-  subcallsByParent: ReadonlyMap<string, readonly ToolItem[]>,
+  toolFoldPolicy: ReasoningExpansionPolicy,
   newestReasoningId?: string,
+  latestToolId?: string,
+  latestSubagentId?: string,
 ): TranscriptRowWithLayout[] {
   const rows: TranscriptRowWithLayout[] = [];
   let roBatch: ToolItem[] = [];
@@ -506,22 +348,25 @@ function processBodyRows(
       kind: "tool",
       key: `t:${item.id}`,
       item,
-      layoutVariant: resolveToolCardDefaultOpen(
+      latestToolId,
+      latestSubagentId,
+      layoutVariant: resolveToolRowDefaultOpen(
         item,
-        subcallsByParent.get(item.id)?.length ?? 0,
         sessionExperience,
+        toolFoldPolicy,
+        item.id === latestToolId,
       ) ? "tool-expanded" : "tool-collapsed",
     });
   };
   const flushRO = () => {
     if (roBatch.length === 0) return;
-      rows.push({ kind: "tool-batch", key: `tb:${roBatch[0].id}`, items: [...roBatch], layoutVariant: sessionExperience === "deep" ? "tool-batch-expanded" : "tool-batch-collapsed" });
+      rows.push({ kind: "tool-batch", key: `tb:${roBatch[0].id}`, items: [...roBatch], latestToolId, latestSubagentId, layoutVariant: sessionExperience === "deep" ? "tool-batch-expanded" : "tool-batch-collapsed" });
     roBatch = [];
   };
   const flushToolBatch = () => {
     if (!toolBatchKind || toolBatch.length === 0) return;
     if (creationMode || toolBatch.length >= 2) {
-      rows.push({ kind: "tool-group", key: `tg:${toolBatch[0].id}`, items: [...toolBatch], groupKind: toolBatchKind, layoutVariant: sessionExperience === "deep" ? "tool-group-expanded" : "tool-group-collapsed" });
+      rows.push({ kind: "tool-group", key: `tg:${toolBatch[0].id}`, items: [...toolBatch], groupKind: toolBatchKind, latestToolId, latestSubagentId, layoutVariant: sessionExperience === "deep" ? "tool-group-expanded" : "tool-group-collapsed" });
     } else {
       pushToolRow(toolBatch[0]);
     }
@@ -581,22 +426,34 @@ function processBodyRows(
           layoutVariant: (it as CompactionItem).pending ? "static" : "compaction-collapsed",
         });
         break;
-      case "assistant":
-        // Answer text renders outside the fold (partitionTurnItems strips it),
-        // so the fold only ever shows the reasoning segment.
-        rows.push({
-          kind: "reasoning",
-          key: `r:${it.id}`,
-          item: it as AssistantItem,
-          segmentKey: segment.key,
-          autoFollowActive: segment.foldActive,
-          isLatestReasoning: newestReasoningId !== undefined && it.id === newestReasoningId,
-          layoutVariant: resolveReasoningLayoutVariant(
-            sessionExperience,
-            segment.foldActive,
-          ) ?? "reasoning-summary",
-        });
+      case "assistant": {
+        const assistant = it as AssistantItem;
+        const foldedReply = segment.foldedReplyIds?.has(it.id) === true;
+        if (!foldedReply || assistant.reasoning.trim() !== "") {
+          rows.push({
+            kind: "reasoning",
+            key: `r:${it.id}`,
+            item: foldedReply ? assistantReasoningOnly(assistant) : assistant,
+            segmentKey: segment.key,
+            autoFollowActive: segment.foldActive,
+            isLatestReasoning: newestReasoningId !== undefined && it.id === newestReasoningId,
+            layoutVariant: resolveReasoningLayoutVariant(
+              sessionExperience,
+              segment.foldActive,
+            ) ?? "reasoning-summary",
+          });
+        }
+        if (foldedReply) {
+          rows.push({
+            kind: "answer",
+            key: `a:${it.id}`,
+            item: assistant,
+            inProcessBlock: true,
+            layoutVariant: "text-flow",
+          });
+        }
         break;
+      }
     }
   }
   flushToolBatch();
@@ -611,6 +468,8 @@ export interface BuildRowsOptions {
   foldPreference?: ProcessFoldPreference;
   /** Default folding policy for segments without a reconciled fold entry. */
   processFoldPolicy?: ProcessFoldPolicy;
+  /** Tool-surface inner fold policy; defaults to the store's latest-only default. */
+  toolFoldPolicy?: ReasoningExpansionPolicy;
   hasOlderHistory: boolean;
   creationMode: boolean;
   /** Checkpoint-aware turn number for a user item (questionTurnsById). */
@@ -643,24 +502,25 @@ export function buildTranscriptRowBlocks(models: readonly TurnModel[], options: 
   // Keep its old geometry expectations for compatibility callers; production
   // Transcript always supplies the canonical sessionExperience.
   const renderExperience = options.sessionExperience ?? "standard";
-  const subcallsByParent = options.subcallsByParent ?? new Map<string, readonly ToolItem[]>();
-  // Which reasoning row is the newest of the WHOLE session is a MODEL fact
-  // (identity + global row order), never a row's own `streaming` flag: a
-  // stopped-but-uncleared block still reports streaming, and a block inside a
-  // multi-segment or multi-turn history cannot see that a newer block exists.
-  // It is computed once across every model so an older turn's last block is
-  // never mistaken for the newest one, and it is what lets "only the newest is
-  // expanded" survive streaming token updates.
-  let newestReasoningId: string | undefined;
-  for (const model of models) {
-    for (const segment of model.segments) {
-      for (const item of segment.displayItems) {
-        if (item.kind === "assistant") newestReasoningId = item.id;
-      }
-    }
-  }
+  const toolFoldPolicy = options.toolFoldPolicy ?? "latest-only";
+  // "Newest" is a per-turn fact: latest-only opens the newest item of each
+  // kind inside its own turn, never a block from another turn.
   for (let modelIndex = models.length - 1; modelIndex >= 0; modelIndex -= 1) {
     const model = models[modelIndex];
+    let newestReasoningId: string | undefined;
+    let latestToolId: string | undefined;
+    let latestSubagentId: string | undefined;
+    for (const segment of model.segments) {
+      for (const item of segment.displayItems) {
+        if (item.kind === "assistant") {
+          const folded = segment.foldedReplyIds?.has(item.id) === true;
+          if (!folded || item.reasoning.trim() !== "") newestReasoningId = item.id;
+        } else if (item.kind === "tool") {
+          latestToolId = item.id;
+          if (item.subagentProgress) latestSubagentId = item.id;
+        }
+      }
+    }
     const modelRows: TranscriptRowWithLayout[] = [];
     const user = model.user;
     // Turn numbers come from the checkpoint-aware map, not the raw question
@@ -684,7 +544,7 @@ export function buildTranscriptRowBlocks(models: readonly TurnModel[], options: 
           modelRows.push({ kind: "process-header", key: `ph:${segment.key}`, segment, open, layoutVariant: "static" });
           headerAdded = true;
         }
-        if (open) modelRows.push(...processBodyRows({ ...segment, displayItems: visible }, options.creationMode, renderExperience, subcallsByParent, newestReasoningId));
+        if (open) modelRows.push(...processBodyRows({ ...segment, displayItems: visible }, options.creationMode, renderExperience, toolFoldPolicy, newestReasoningId, latestToolId, latestSubagentId));
       };
       for (const item of segment.orderedItems) {
         if (outsideItems.has(item)) {

@@ -55,7 +55,7 @@ live 行（`a:<turnId>:…`），而不是让两者共存。若没有共享 id�
 匹配，那正是重复行与顺序错乱得以发生的原因。
 
 **折叠组遵循四值策略。** 一轮的工作过程按以下四种策略之一折叠成「N 个工具 · M 段思考」表头
-（`desktop/frontend/src/lib/processFoldPolicy.ts`）：
+（设置面板中的「中间过程」，`desktop/frontend/src/lib/processFoldPolicy.ts`）：
 
 | 策略 | 行为 |
 | --- | --- |
@@ -67,9 +67,21 @@ live 行（`a:<turnId>:…`），而不是让两者共存。若没有共享 id�
 该策略是前端本地的呈现偏好，存于 `localStorage`，刻意不纳入后端两模式会话体验契约，
 因此在「Deep」下不生效。
 
+**内层条目折叠按类型独立。** 思考、工具与子代理三类条目分别在
+`desktop/frontend/src/lib/reasoningExpansionPolicy.ts` 中保存 `all-collapsed` /
+`latest-only` / `all-expanded` 三档偏好（旧版单一策略会迁移为三类的初始值）。`latest-only`
+在每个轮次内分别取三类的最新一条（以及正在产出的那一条）展开，不跨轮取全局最新。Deep
+下三档均不生效。
+
+**短回复过滤把中间短回复并入同一折叠组。** 开关与阈值存于
+`desktop/frontend/src/lib/shortReplyFoldPreference.ts`（默认开启，阈值 240 列，可调
+30–480、步进 10）。只有非最终回复——后面已经出现工具、思考或新回复（无关的尾部通知不算）
+——且显示宽度不超过阈值的短回复，才会进入当前折叠组，作为组内一条普通 assistant 消息渲染，
+不再把过程切成两个折叠组；最终回复始终留在组外。关闭过滤时维持原有的回复外置与分段行为。
+
 折叠组只渲染正文确实会显示的行。assistant 行进入折叠组时被剥到只剩 reasoning，因此
 reasoning 是否存在决定了它是否保留：trim 后为空的行会被丢弃，唯一例外是当前轮仍在流式写入的
-那一行。
+那一行（以及按短回复过滤并入组内的回复会保留其 answer 行）。
 
 **插话会切开当前轮的工作。** 运行中插入消息会发出 `steer` 事件与新的 `stream_attempt`；
 此前的工具与思考属于本轮第一段，之后属于下一段。由于该轮的页面带着与 live 行相同的 tool call

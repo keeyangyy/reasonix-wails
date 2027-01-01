@@ -110,7 +110,12 @@ export async function createTranscriptHarness(options: TranscriptHarnessOptions 
       dispatchEvent: () => false,
     }),
   });
-  const storage = new Map<string, string>(Object.entries(options.storage ?? {}));
+  const storage = new Map<string, string>(Object.entries({
+    // Legacy transcript suites pin the pre-filter answer/process split; tests
+    // exercising short-reply folding opt in explicitly through `storage`.
+    "reasonix-short-reply-filter": "0",
+    ...options.storage,
+  }));
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true,
     value: {

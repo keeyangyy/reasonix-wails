@@ -17,7 +17,9 @@ import type { InvocationMetadataMap } from "../lib/invocationDisplay";
 import { useT } from "../lib/i18n";
 import { acquireMarkdownWorkerClient, releaseMarkdownWorkerClient } from "../lib/markdownWorkerClient";
 import { onSessionExperienceWillChange, useSessionExperience } from "../lib/sessionExperience";
+import { useFoldExpansionPolicy } from "../lib/reasoningExpansionPolicy";
 import { useProcessFoldPolicy } from "../lib/processFoldPolicy";
+import { useShortReplyFold } from "../lib/shortReplyFoldPreference";
 import {
   buildTranscriptRowBlocks,
   buildTurnModels,
@@ -141,13 +143,21 @@ export function Transcript(props: TranscriptProps) {
   const committedSurfaceRef = useRef("");
   const experience = useSessionExperience();
   const foldPolicy = useProcessFoldPolicy();
+  const toolFoldPolicy = useFoldExpansionPolicy("tool");
+  const shortReplyFold = useShortReplyFold();
+  // Deep keeps the complete process open and ignores every local fold
+  // preference, so the short-reply filter must not apply there either.
+  const effectiveShortReplyFold = useMemo(
+    () => (experience === "deep" ? { ...shortReplyFold, enabled: false } : shortReplyFold),
+    [experience, shortReplyFold],
+  );
   const liveFlags = useMemo<TranscriptLiveFlags>(() => live?.id ? {
     id: live.id,
     hasAnswerText: Boolean(live.text.trim()),
     hasReasoning: Boolean(live.reasoning),
     reasoningComplete: live.reasoningComplete,
   } : NO_LIVE, [live?.id, live?.reasoning, live?.reasoningComplete, live?.text]);
-  const turnModels = useMemo(() => buildTurnModels(items, liveFlags, running, false), [items, liveFlags, running]);
+  const turnModels = useMemo(() => buildTurnModels(items, liveFlags, running, false, effectiveShortReplyFold), [items, liveFlags, running, effectiveShortReplyFold]);
   const renderVolume = useMemo(() => transcriptRenderVolume(turnModels, liveFlags), [liveFlags, turnModels]);
   // Capture stable commands, never the per-render hook result: a memoized
   // callback holding that result can chain older render/selection contexts.
@@ -155,7 +165,7 @@ export function Transcript(props: TranscriptProps) {
     beginGesture, beginStructural, scrollElement, scrollToBottom, safeMode, scrollRef, setScrollMode, writeOffset, jumpToBlock, onScroll, endGesture, commitViewportGeometry, onWheelCapture, isAtBottom, intent, onTouchStartCapture, onTouchEndCapture, onKeyDownCapture, onPointerDownCapture, beginAnchorRestore,
   } = useTranscriptKernel({
     sessionKey: surfaceKey,
-    geometryRevision: `${contentRevision}:${footerHeight}:${experience}:${foldPolicy}:${historyMutation?.seq ?? 0}`,
+    geometryRevision: `${contentRevision}:${footerHeight}:${experience}:${foldPolicy}:${toolFoldPolicy}:${effectiveShortReplyFold.enabled}:${effectiveShortReplyFold.width}:${historyMutation?.seq ?? 0}`,
   });
   const [
     questions, loadedByTurn, totalQuestions, activeQuestion, setActiveQuestion,
@@ -166,6 +176,7 @@ export function Transcript(props: TranscriptProps) {
   const [folds, setFolds] = useState<FoldMap>(EMPTY_FOLDS);
   const experienceRef = useRef(experience);
   const foldPolicyRef = useRef(foldPolicy);
+  const shortReplyFoldRef = useRef(effectiveShortReplyFold);
   const foldSurfaceRef = useRef("");
   useLayoutEffect(() => {
     if (foldSurfaceRef.current === resolvedSessionKey) return;
@@ -177,17 +188,19 @@ export function Transcript(props: TranscriptProps) {
   }), [beginStructural]);
   useEffect(() => {
     const preferenceChanged = experienceRef.current !== experience || foldPolicyRef.current !== foldPolicy;
+    const shortReplyChanged = shortReplyFoldRef.current.enabled !== effectiveShortReplyFold.enabled || shortReplyFoldRef.current.width !== effectiveShortReplyFold.width;
     // A policy switch re-folds segments already on screen, so capture the
     // reader's logical anchor before the row model changes shape.
-    if (foldPolicyRef.current !== foldPolicy) beginStructural("display-change");
+    if (foldPolicyRef.current !== foldPolicy || shortReplyChanged) beginStructural("display-change");
     experienceRef.current = experience;
     foldPolicyRef.current = foldPolicy;
+    shortReplyFoldRef.current = effectiveShortReplyFold;
     setFolds((previous) => {
       const next = reconcileFoldEntries(previous, segmentStates, experience, preferenceChanged, foldPolicy);
       if (next) replaceTranscriptFoldOverrides(resolvedSessionKey, next);
       return next ?? previous;
     });
-  }, [beginStructural, experience, foldPolicy, resolvedSessionKey, segmentStates]);
+  }, [beginStructural, effectiveShortReplyFold, experience, foldPolicy, resolvedSessionKey, segmentStates]);
 
   const subcallsByParent = useMemo(() => {
     const grouped = new Map<string, ToolItem[]>();
@@ -204,12 +217,13 @@ export function Transcript(props: TranscriptProps) {
     folds,
     sessionExperience: experience,
     processFoldPolicy: foldPolicy,
+    toolFoldPolicy,
     hasOlderHistory: false,
     creationMode,
     turnForUser,
     hasCheckpointForTurn: (turn) => checkpointsByTurn.has(turn),
     subcallsByParent,
-  }), [checkpointsByTurn, creationMode, experience, foldPolicy, folds, subcallsByParent, turnForUser, turnModels]);
+  }), [checkpointsByTurn, creationMode, experience, foldPolicy, folds, subcallsByParent, toolFoldPolicy, turnForUser, turnModels]);
   const projection = useMemo(() => projectTranscriptTimeline(blocks, hasOlderHistory), [blocks, hasOlderHistory]);
   const [autoWindowedSurface, setAutoWindowedSurface] = useState<{ key: string; enabled: boolean }>(() => ({ key: surfaceKey, enabled: false }));
   const autoWindowed = autoWindowedSurface.key === surfaceKey && autoWindowedSurface.enabled;
