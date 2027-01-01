@@ -28,14 +28,14 @@ jobs:
       !startsWith(github.event.pull_request.title, 'docs(') &&
       !startsWith(github.event.pull_request.title, 'release:')
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
       contents: read
       pull-requests: write
       issues: write
     steps:
       - name: Run PR-Agent review
-        uses: The-PR-Agent/pr-agent@v0.51.0
+        uses: The-PR-Agent/pr-agent@e34269a5faca6de7c5ef29b0a8eee417ee3019d0 # v0.51.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -43,9 +43,14 @@ jobs:
           OPENAI__KEY: ${{ secrets.PR_AGENT_LLM_API_KEY }}
           OPENAI__API_BASE: https://token.sensenova.cn/v1
           config.model: openai/deepseek-flash
-          config.fallback_models: '[]'
+          config.fallback_models: '["openai/sensenova-6.9-flash"]'
           config.custom_model_max_tokens: "1000000"
           config.response_language: zh-CN
+          # The shared endpoint rate-limits aggressively (429): retry more and
+          # allow a longer call before giving up, so one review survives a flaky call.
+          config.num_retries: "8"
+          config.ai_timeout: "300"
+          config.reasoning_effort: "low"
 
           # Review only: no PR description rewrite, no auto-approval, no committable suggestions.
           github_action_config.auto_review: "true"
