@@ -1,25 +1,23 @@
-import { PanelRight } from "lucide-react";
 import { Tooltip } from "../components/Tooltip";
 import type { Translator } from "../lib/i18n";
+import { PanelToggleButton } from "./PanelToggleButton";
 
-// Dock collapse/expand toggle. Rendered in the dock's own tools row when the
-// dock is open (its top-right corner), and in the topic bar when closed.
+// Dock collapse/expand toggle. Rendered in the topic bar actions row for every
+// layout that hides AppChrome (workbench and creation) so both panel toggles
+// share one placement, appearance and press-feedback contract.
 export function DockToggleButton({ renderable, t, onToggle }: { renderable: boolean; t: Translator; onToggle: () => void }) {
   return (
     <Tooltip label={renderable ? t("rightDock.collapse") : t("rightDock.expand")}>
-      <button
-        className={[
-          "topicbar__chrome-btn",
-          "topicbar__chrome-btn--workspace",
-          renderable ? "topicbar__chrome-btn--active" : "",
-        ].filter(Boolean).join(" ")}
-        type="button"
-        onClick={onToggle}
-        aria-label={renderable ? t("rightDock.collapse") : t("rightDock.expand")}
-        aria-pressed={renderable}
-      >
-        <PanelRight size={15} />
-      </button>
+      <PanelToggleButton
+        side="right"
+        baseClassName="topicbar__chrome-btn"
+        label={renderable ? t("rightDock.collapse") : t("rightDock.expand")}
+        expanded={renderable}
+        highlight={renderable}
+        tooltip={false}
+        extraClassName="topicbar__chrome-btn--workspace"
+        onToggle={onToggle}
+      />
     </Tooltip>
   );
 }

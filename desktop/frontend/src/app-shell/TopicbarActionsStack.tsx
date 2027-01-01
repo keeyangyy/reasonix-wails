@@ -77,8 +77,7 @@ export function TopicbarActionsStack(props: {
   setTasksOpen: (update: (open: false | "session" | "all") => false | "session" | "all") => void;
   onCloseTasks: () => void;
   onOpenTaskSession: (tabID: string, taskID: string) => Promise<boolean>;
-  creation: boolean;
-  dockToggle: ReactNode;
+  dockToggle?: ReactNode;
 }) {
   const { t, activeTab, imDetailActive } = props;
   return (
@@ -105,7 +104,7 @@ export function TopicbarActionsStack(props: {
           openSessionSummary: () => props.setTasksOpen((open) => open ? false : "session"), tasksOpen: Boolean(props.tasksOpen),
         } : undefined}
       />
-      {props.creation && props.dockToggle}
+      {props.dockToggle}
       {props.tasksOpen && (
         <div className="taskmonitor-popover" role="dialog" aria-label={t("summary.session")}>
           <Suspense fallback={null}>

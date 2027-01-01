@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ComponentProps, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { AlarmClock, Brain, Command, MessageSquare, PanelLeft, PanelRight, Search, Settings, SquarePen, Trash2 } from "lucide-react";
 import { Tooltip } from "../components/Tooltip";
+import { PanelToggleButton } from "./PanelToggleButton";
 import { ThemeQuickSwitch } from "./ThemeQuickSwitch";
 import type { Translator } from "../lib/i18n";
 import type { SettingsTab } from "../lib/types";
@@ -110,10 +111,18 @@ export function SidebarRegion(props: SidebarRegionProps) {
         aria-valuemin={props.resize.min} aria-valuemax={props.resize.max} aria-valuenow={props.resize.value}
         onPointerDown={props.resize.onPointerDown} onKeyDown={props.resize.onKeyDown} onDoubleClick={props.resize.onReset} />
       {props.creation && !props.automation && (
-        <button className={`sidebar-collapse-toggle${props.collapsed ? " sidebar-collapse-toggle--collapsed" : ""}${props.togglePressed ? " sidebar-collapse-toggle--pressed" : ""}`}
-          type="button" onClick={props.onToggle} aria-label={props.toggleTitle} aria-pressed={!props.collapsed} title={props.toggleTitle}>
-          {props.collapsed ? <PanelRight size={14} /> : <PanelLeft size={14} />}
-        </button>
+        <PanelToggleButton
+          side="left"
+          baseClassName="sidebar-collapse-toggle"
+          label={props.toggleTitle}
+          expanded={!props.collapsed}
+          pressed={props.togglePressed}
+          tooltip={false}
+          title={props.toggleTitle}
+          extraClassName={props.collapsed ? "sidebar-collapse-toggle--collapsed" : undefined}
+          icon={props.collapsed ? <PanelRight size={14} /> : <PanelLeft size={14} />}
+          onToggle={props.onToggle}
+        />
       )}
     </>
   );

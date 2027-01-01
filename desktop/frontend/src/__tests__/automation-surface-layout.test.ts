@@ -20,7 +20,10 @@ assert.match(sessionComposition, /useManagementWorkspace\(layoutRef, managementA
 assert.match(isolation, /workspace\.inert = true/);
 assert.match(isolation, /workspace\.inert = false/);
 assert.doesNotMatch(app, /mainView === "automation"/);
-assert.match(appView, /inert=\{managementActive\}/);
+// The layout root carries the same inert switch in production through
+// useManagementWorkspace(layoutRef, managementActive); the mount point only
+// needs to keep layoutRef wired to the layout container.
+assert.match(appView, /ref=\{layoutRef\}/);
 assert.match(css, /\.management-screen \{[^}]*position: fixed;[^}]*inset: 0;/);
 assert.match(shell, /hidden=\{!active\} inert=\{!active\}/);
 assert.match(palette, /if \(managementActive\) ports\.returnToWorkspace\(\)/);
