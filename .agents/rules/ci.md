@@ -17,6 +17,7 @@
 | `check-codeql.yml` | 入口调用 | 按涉及语言运行 CodeQL |
 | `check-memory.yml` | main push、手动/定时 full、full PR | 内存筛查；Release 不重复执行 |
 | `pr-auto-label.yml` | 每个 PR | 自动标签（独立辅助流程） |
+| `pr-agent.yml` | 非 draft PR 的 `opened` / `reopened` / `ready_for_review` / `synchronize`（跳过 fork 与 `docs:` / `release:` 标题） | PR-Agent 辅助审查（独立辅助流程，非 required） |
 
 ## 分类
 
@@ -34,15 +35,16 @@ PR 用 base/head 的 merge-base 比较，而不是对 GitHub 合成的 PR merge 
 
 ## 门禁
 
-- Ruleset required：`gate` 与 `CodeRabbit`；`pr-metadata` 独立运行但不设为 required（提醒用）；无 bypass；只允许 squash；未解决的 review 线程不得合并。Strict status checks 保持关闭。
+- Ruleset required：`gate` 与主审查引擎的 check（当前为 `CodeRabbit`；换主审查引擎时改 ruleset）；`pr-metadata` 独立运行但不设为 required（提醒用）；无 bypass；只允许 squash；未解决的 review 线程不得合并。Strict status checks 保持关闭。
 - `gate` 只汇总 CI 检查：`changes` 和 `docs-rules` 必须 success；选中的 lint/Go/Desktop/CodeQL/Memory lane 必须 success，未选中的 lane 必须 skipped。PR 元数据不属于此 Gate。
 - `pr-metadata` 是独立检查（非必需），一个 Job 顺序执行 `docs-impact`、`cache-impact` 和 `Blast-radius` 声明验证。它在 PR 创建、提交更新和描述编辑时运行。
 - `pr-metadata.yml` 使用 `pull_request`（公开仓库默认禁止 `pull_request_target`），权限只读；checkout PR base SHA 后只执行 base 分支脚本（workflow 定义本身来自 PR head，fork PR 的运行审批由 GitHub 策略约束）。其独立 concurrency group 只取消旧的元数据运行，不影响 `ci.yml`。
 - `docs-impact` 仅在用户可见产品文件变化时要求 Documentation-impact；`cache-impact` 仅在缓存敏感文件变化时要求 Cache-impact / Cache-guard，系统提示词敏感改动还要求 System-prompt-review。
-- 每个 PR 建议按模板声明 `Blast-radius: local|cross-component|broad - reason`；`pr-metadata` 非必需，只验证唯一声明、合法等级和非空理由，失败仅提示不阻塞。影响范围是否低估由人工审查判断（`.coderabbit.yaml` 已删除，CodeRabbit 不再有自定义 path instruction），不能按文件数量自动推断。
+- 每个 PR 必须按模板声明 `Blast-radius: local|cross-component|broad - reason`（审查门槛按它分级，见 [workflow.md](workflow.md) 的审查门槛：`local` 低风险，`cross-component` / `broad` 或缺失、无效为高风险）；`pr-metadata` 非必需，只验证唯一声明、合法等级和非空理由，失败仅提示不阻塞，缺失或无效时按高风险处理。影响范围是否低估由人工审查判断（`.coderabbit.yaml` 已删除，CodeRabbit 不再有自定义 path instruction），不能按文件数量自动推断。
 - 可复用 workflow 内按需跳过不相关任务；Gate 检查预期的 success/skipped，避免漏检。
-- `CodeRabbit` 保持独立必需状态（评审完成状态，不等于 Approve）；不强制 CodeRabbit Approve，意见按现有阻塞机制处理。
-  - GitHub 的 required check 把 `neutral`/`skipped` 也视为通过；`neutral`（`Review rate limited`）是限流未实际评审，不能只看门禁颜色；合并前按 [workflow.md](workflow.md) 核对 `CodeRabbit` 结论为 `success`（或曾成功评审后的 `skipped`）；`@coderabbitai ignore`、命中 `ignore_title_keywords` 或用户明确授权跳过时，按 [workflow.md](workflow.md) 的例外条款处理。
+- 主审查引擎（当前 `CodeRabbit`）保持独立必需状态（评审完成状态，不等于 Approve）；不强制其 Approve，意见按现有阻塞机制处理。
+  - GitHub 的 required check 把 `neutral`/`skipped` 也视为通过；`neutral`（`Review rate limited`）是限流未实际评审，不能只看门禁颜色；`pending`/`cancelled` 未满足 required，会阻塞合并；合并前按 [workflow.md](workflow.md) 核对：高风险 PR 必须是主审查引擎 `success`（或曾成功评审后的 `skipped`），低风险 PR（`Blast-radius: local`）可由任意其他 review 引擎实际评审通过顶替；`@coderabbitai ignore`、命中 `ignore_title_keywords` 或用户明确授权跳过时，按 [workflow.md](workflow.md) 的例外条款处理。
+- 其他 review 引擎（当前为 PR-Agent：GitHub Actions + 自有模型 API，secret `PR_AGENT_LLM_API_KEY`；不区分来源，可替换）不是 required check，不进入 `gate`；其失败或未运行不阻塞合并；审查意见按 [workflow.md](workflow.md) 的审查条款处理（接纳直接改，不接纳回复理由并 Resolve；没有意见则不管）；审查门槛按风险分级：低风险 PR 可由任意其他 review 引擎实际评审通过顶替主审查引擎限流时的评审，高风险 PR 仍必须主审查引擎实际评审。
 - `metrics` 仅在代码、SDK、工作流改动或 main push 执行；`prune-cache` 只在 main push 执行，均不属于 required gate。
 
 ## Release 安全约束
