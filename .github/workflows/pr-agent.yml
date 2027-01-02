@@ -54,6 +54,11 @@ jobs:
             exit 0
           fi
           echo "run=1" >> "$GITHUB_OUTPUT"
+          draft="$(gh api "repos/${REPOSITORY}/pulls/${NUMBER}" --jq .draft 2>/dev/null || true)"
+          if [ "$draft" = "true" ]; then
+            echo "run=0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           head_repo="$(gh api "repos/${REPOSITORY}/pulls/${NUMBER}" --jq .head.repo.full_name 2>/dev/null || true)"
           if [ "$head_repo" = "$REPOSITORY" ]; then
             echo "auto_approve=1" >> "$GITHUB_OUTPUT"
