@@ -17,11 +17,11 @@
 | `check-codeql.yml` | 入口调用 | 按涉及语言运行 CodeQL |
 | `check-memory.yml` | main push、手动/定时 full、full PR | 内存筛查；Release 不重复执行 |
 | `pr-auto-label.yml` | 每个 PR | 自动标签（独立辅助流程） |
-| `pr-agent.yml` | 非 draft PR 的 `opened` / `reopened` / `ready_for_review` / `synchronize`（跳过 fork 与 `docs:` / `release:` 标题） | PR-Agent 辅助审查（独立辅助流程，非 required） |
+| `pr-agent.yml` | 非 draft PR 的 `opened` / `reopened` / `ready_for_review` / `synchronize`（fork 不自动审）与 owner 的精确 `/review` 评论 | PR-Agent 自动审批引擎（非 required check；自动批准） |
 
 ## 分类
 
-- **docs**：普通 Markdown、说明、计划与发行说明，运行 docs-rules + pr-metadata + gate；标题命中 `ignore_title_keywords` 时 CodeRabbit 跳过评审。
+- **docs**：普通 Markdown、说明、计划与发行说明，运行 docs-rules + pr-metadata + gate；CodeRabbit 可因 `ignore_title_keywords` 跳过评审，不影响合并（它只出意见）。
 - **workflow**：`.github/workflows/**`、`.github/actions/**`、CI 分类器、PR 元数据校验脚本及其回归测试，运行 actionlint、契约测试与 Actions CodeQL；不运行 Go/Desktop。
 - **code**：普通根模块源码，运行 Go lint、测试、race、coverage 与 CodeQL；根模块可能影响桌面，需验证其编译。
 - **desktop**：`desktop/**` 改动，运行前端及完整桌面回归。
@@ -35,16 +35,18 @@ PR 用 base/head 的 merge-base 比较，而不是对 GitHub 合成的 PR merge 
 
 ## 门禁
 
-- Ruleset required：`gate` 与主审查引擎的 check（当前为 `CodeRabbit`；换主审查引擎时改 ruleset）；`pr-metadata` 独立运行但不设为 required（提醒用）；无 bypass；只允许 squash；未解决的 review 线程不得合并。Strict status checks 保持关闭。
+- Ruleset required：只有 `gate`；不要求 approval（`required_approving_review_count` 保持 0）；`required_review_thread_resolution: true`；无 bypass；只允许 squash；Strict status checks 保持关闭。`CodeRabbit` 与 `PR-Agent Review` 都不是 required check。
 - `gate` 只汇总 CI 检查：`changes` 和 `docs-rules` 必须 success；选中的 lint/Go/Desktop/CodeQL/Memory lane 必须 success，未选中的 lane 必须 skipped。PR 元数据不属于此 Gate。
 - `pr-metadata` 是独立检查（非必需），一个 Job 顺序执行 `docs-impact`、`cache-impact` 和 `Blast-radius` 声明验证。它在 PR 创建、提交更新和描述编辑时运行。
 - `pr-metadata.yml` 使用 `pull_request`（公开仓库默认禁止 `pull_request_target`），权限只读；checkout PR base SHA 后只执行 base 分支脚本（workflow 定义本身来自 PR head，fork PR 的运行审批由 GitHub 策略约束）。其独立 concurrency group 只取消旧的元数据运行，不影响 `ci.yml`。
 - `docs-impact` 仅在用户可见产品文件变化时要求 Documentation-impact；`cache-impact` 仅在缓存敏感文件变化时要求 Cache-impact / Cache-guard，系统提示词敏感改动还要求 System-prompt-review。
-- 每个 PR 必须按模板声明 `Blast-radius: local|cross-component|broad - reason`（审查门槛按它分级，见 [workflow.md](workflow.md) 的审查门槛：`local` 低风险，`cross-component` / `broad` 或缺失、无效为高风险）；`pr-metadata` 非必需，只验证唯一声明、合法等级和非空理由，失败仅提示不阻塞，缺失或无效时按高风险处理。影响范围是否低估由人工审查判断（`.coderabbit.yaml` 已删除，CodeRabbit 不再有自定义 path instruction），不能按文件数量自动推断。
+- 每个 PR 必须按模板声明 `Blast-radius: local|cross-component|broad - reason`（复杂度判据：`local` 且不触敏感路径 = 简单；`cross-component` / `broad` 或缺失、无效 = 复杂，见 [workflow.md](workflow.md)）；`pr-metadata` 非必需，只验证唯一声明、合法等级和非空理由，失败仅提示不阻塞，缺失或无效时按复杂处理。影响范围是否低估由人工审查判断（`.coderabbit.yaml` 已删除，CodeRabbit 不再有自定义 path instruction），不能按文件数量自动推断。
 - 可复用 workflow 内按需跳过不相关任务；Gate 检查预期的 success/skipped，避免漏检。
-- 主审查引擎（当前 `CodeRabbit`）保持独立必需状态（评审完成状态，不等于 Approve）；不强制其 Approve，意见按现有阻塞机制处理。
-  - GitHub 的 required check 把 `neutral`/`skipped` 也视为通过；`neutral`（`Review rate limited`）是限流未实际评审，不能只看门禁颜色；`pending`/`cancelled` 未满足 required，会阻塞合并；合并前按 [workflow.md](workflow.md) 核对：高风险 PR 必须是主审查引擎 `success`（或曾成功评审后的 `skipped`），低风险 PR（`Blast-radius: local`）可由任意其他 review 引擎实际评审通过顶替；`@coderabbitai ignore`、命中 `ignore_title_keywords` 或用户明确授权跳过时，按 [workflow.md](workflow.md) 的例外条款处理。
-- 其他 review 引擎（当前为 PR-Agent：GitHub Actions + 自有模型 API，secret `PR_AGENT_LLM_API_KEY`；不区分来源，可替换）不是 required check，不进入 `gate`；其失败或未运行不阻塞合并；审查意见按 [workflow.md](workflow.md) 的审查条款处理（接纳直接改，不接纳回复理由并 Resolve；没有意见则不管）；审查门槛按风险分级：低风险 PR 可由任意其他 review 引擎实际评审通过顶替主审查引擎限流时的评审，高风险 PR 仍必须主审查引擎实际评审。
+- 审查引擎（都非 required check，不进 `gate`）：
+  - `CodeRabbit`：只出意见（`COMMENTED`），不开 Automatic Approvals，不参与批准；check 保留但不再是 required。被标题/描述跳过或限流（`neutral`）都不影响合并条件；复杂 PR 按 [workflow.md](workflow.md) 等它审完。
+  - `PR-Agent`（GitHub Actions + 自有模型 API，secret `PR_AGENT_LLM_API_KEY`；可替换）：自动审批引擎。`config.enable_auto_approval` 搭配 `pr_reviewer.require_merge_recommendation`、`pr_reviewer.require_risk_assessment`；无问题且全量覆盖才给当前 commit `APPROVED`，有问题不批或撤回自己的批准，从不 `REQUEST_CHANGES`；每次 push 自动重审；owner 可评论精确的 `/review` 手动触发（`issue_comment`）；fork PR 不自动审，owner 触发时也只审查、不自动批准（外部 diff 可能含提示注入），自动批准只用于同仓库 PR。其 `APPROVED` 只是评审信号，不是合并门槛（ruleset 不要求 approving review），也不是 check。
+  - 人工批准同样有效；PR 作者不能批准自己的 PR。
+- 合并前按 [workflow.md](workflow.md) 核对：`gate` 为 success、`reviewDecision` 不是 `CHANGES_REQUESTED`（无需 `APPROVED`）、未解决 review thread 为 0。
 - `metrics` 仅在代码、SDK、工作流改动或 main push 执行；`prune-cache` 只在 main push 执行，均不属于 required gate。
 
 ## Release 安全约束
