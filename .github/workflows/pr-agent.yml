@@ -47,9 +47,8 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           NUMBER: ${{ github.event.issue.number }}
         run: |
-          command="$(printf '%s' "$COMMENT_BODY" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
           echo "auto_approve=0" >> "$GITHUB_OUTPUT"
-          if [ "$command" != "/review" ]; then
+          if [ "$COMMENT_BODY" != "/review" ]; then
             echo "run=0" >> "$GITHUB_OUTPUT"
             exit 0
           fi
