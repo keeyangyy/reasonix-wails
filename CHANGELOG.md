@@ -8,6 +8,19 @@ branch.
 
 ### Added
 
+- **Independent inner fold controls and short-reply folding (Desktop):** think,
+  tool, and sub-agent folds each choose all-collapsed / latest-only /
+  all-expanded; the outer process setting is renamed to "intermediate
+  process"; a short-reply filter folds intermediate replies of at most the
+  configured width (default 240 columns, 30–480 step 10) into the process
+  block as ordinary messages while final replies never fold; the legacy
+  default-collapsed preference seeds the three inner policies; Deep keeps
+  every local fold preference inert.
+- **内层折叠独立设置与短回复过滤（桌面端）：** 思考、工具、子代理折叠各自可选
+  全部折叠 / 仅最新展开 / 全部展开；外层「过程折叠」改名为「中间过程」；短回复
+  过滤把宽度不超过阈值（默认 240 列，30–480，步进 10）的中间回复折进过程块作为
+  普通消息，最终回复永不折叠；旧「默认折叠」偏好作为三项内层策略的初始值迁移；
+  Deep 体验下本地折叠偏好均不生效。
 - **MCP 2026-07-28 protocol:** multi-round-trip form/URL elicitation across
   Desktop, CLI TUI, and serve; headless entries stay on the core surface and
   cancel unanswered requests instead of guessing.
@@ -23,6 +36,21 @@ branch.
 
 ### Changed
 
+- **Unified panel toggles (Desktop):** left and right panel collapse buttons
+  share one component and placement, animation, and state logic; workbench and
+  creation move their right toggle into topicbar actions; Shell/tool-group
+  styling applies to all modes.
+- **统一面板折叠按钮（桌面端）：** 左右侧栏折叠按钮共用同一组件与定位、动效、
+  状态逻辑；workbench/creation 的右侧按钮移入 topicbar actions；Shell/工具组
+  样式对所有模式生效。
+- **Large-session scroll stability (Desktop):** history paging loads 20 turns /
+  80 entries per page (auto-fill up to 9 pages for short sessions), anchor
+  preservation reconciles deferred structural transactions with the latest
+  gesture anchor, the older-history status no longer occupies transcript
+  height, and scroll lease renewal reuses the current snapshot.
+- **大会话滚动稳定（桌面端）：** 历史分页改为每页 20 轮 / 80 条（短会话最多自动
+  补 9 页）；手势开始时把延后的结构事务按最新锚点结算；加载/历史状态提示不再占用
+  正文高度；滚动续租复用当前快照。
 - **Wails-owned data roots:** Wails sessions, desktop state, archives,
   statistics, logs, and Wails-only bot/crash state now live under
   `<state root>/wails/`; derived caches live under `<cache root>/wails/`.
@@ -75,6 +103,9 @@ branch.
 
 ### Fixed
 
+- **Empty-project duplicate load (Desktop):** expanding an empty project no
+  longer triggers a second topic load.
+- **空项目重复加载（桌面端）：** 展开空项目不再触发第二次加载。
 - **Windows installed entry:** the installer now ships the built app as
   `reasonix-wails.exe` instead of renaming it to legacy `Reasonix.exe`;
   upgrades and uninstalls remove a leftover `Reasonix.exe`. Before copying,
