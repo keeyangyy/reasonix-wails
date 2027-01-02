@@ -111,7 +111,7 @@ pnpm build
 
 ## Documentation
 
-Developer documentation: [Documentation index](./docs/index.md) · [Architecture overview](./docs/architecture.md).
+Developer documentation: [Documentation index](./docs/README.md) · [Architecture overview](./docs/architecture.md).
 
 - [Guide](./docs/guide/GUIDE.md)
 - [Config paths](./docs/guide/CONFIG_PATHS.md)
@@ -120,7 +120,7 @@ Developer documentation: [Documentation index](./docs/index.md) · [Architecture
 - [Bot guide](./docs/guide/BOT_GUIDE.md)
 - [Extensions and plugins](./docs/guide/EXTENSIONS.md)
 
-Product documentation lives in `docs/guide/`, `docs/spec/`, `docs/design/` and `docs/ops/`; development records live in `docs/architecture.md`, `docs/decisions/`, `docs/analysis/` and `docs/archive/`. Temporary process material stays in `tmp/` and is not committed.
+Product documentation lives in `docs/guide/`, `docs/spec/`, `docs/design/` and `docs/ops/`; development records live in `docs/architecture.md`, `docs/decisions/`, `docs/research/` and `docs/archive/`. Temporary process material stays in `tmp/` and is not committed.
 
 ## Credits
 

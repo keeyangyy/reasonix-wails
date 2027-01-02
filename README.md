@@ -111,7 +111,7 @@ pnpm build
 
 ## 文档
 
-开发者文档入口：[文档索引](./docs/index.md) · [架构导航](./docs/architecture.md)。
+开发者文档入口：[文档索引](./docs/README.md) · [架构导航](./docs/architecture.md)。
 
 - [使用指南](./docs/guide/GUIDE.zh-CN.md)
 - [配置路径](./docs/guide/CONFIG_PATHS.zh-CN.md)
@@ -120,7 +120,7 @@ pnpm build
 - [机器人使用指南](./docs/guide/BOT_GUIDE.zh-CN.md)
 - [扩展与插件](./docs/guide/EXTENSIONS.zh-CN.md)
 
-产品文档在 `docs/guide/`、`docs/spec/`、`docs/design/`、`docs/ops/`；开发记录在 `docs/architecture.md`、`docs/decisions/`、`docs/analysis/`、`docs/archive/`。临时过程留在 `tmp/`，不提交。
+产品文档在 `docs/guide/`、`docs/spec/`、`docs/design/`、`docs/ops/`；开发记录在 `docs/architecture.md`、`docs/decisions/`、`docs/research/`、`docs/archive/`。临时过程留在 `tmp/`，不提交。
 
 ## 致谢
 

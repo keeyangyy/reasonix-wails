@@ -10,7 +10,7 @@ Windows 桌面编码 Agent，单 exe 分发，基于 Go + Wails v2 + WebView2。
 
 ## 开工顺序
 
-1. 读本文件。
+1. 读本文件与 [README.md](README.md)。
 2. 按 Rules Index 读对应规则。
 3. 改 `desktop/frontend` 前必须读 [.agents/rules/desktop.md](.agents/rules/desktop.md)。
 
@@ -40,14 +40,18 @@ Windows 桌面编码 Agent，单 exe 分发，基于 Go + Wails v2 + WebView2。
 | CI 红了、改 workflow | [ci.md](.agents/rules/ci.md) |
 | 需要对照上游历史实现 | [upstream.md](.agents/rules/upstream.md) |
 | 改 desktop 前端（尤其 transcript 滚动） | [desktop.md](.agents/rules/desktop.md) |
-| 查技术风险与工程经验 | [技术风险与回归点.md](docs/analysis/技术风险与回归点.md)、[工程协作与自动化经验.md](docs/analysis/工程协作与自动化经验.md) |
-
-## 工作区
-
-- 仓库与 worktree 的物理位置由本地环境规则代管；本文件只约束操作方式。
-- 在仓库所在的本地盘执行 git、构建、测试与全库搜索；不要经 SMB / 网络挂载盘执行。
+| 查技术风险与工程经验 | [技术风险与回归点.md](docs/research/技术风险与回归点.md)、[工程协作与自动化经验.md](docs/research/工程协作与自动化经验.md) |
 
 ## 文档
 
-- 入口：[docs/index.md](docs/index.md)（产品文档与开发记录的分类、导航）。
-- 开发台账：`docs/decisions/`、`docs/analysis/`、`docs/archive/`。
+- 入口：[docs/README.md](docs/README.md)（产品文档与开发记录的分类、导航）。
+- 开发台账：`docs/decisions/`、`docs/research/`、`docs/archive/`。
+
+## 项目状态
+
+- `plan/`：本地计划，不提交 Git；`todo.md` 按需。
+- `docs/plan/`：需要跨会话协作、共享跟踪的计划；按需创建。
+
+## 本地私有规则
+
+- 本地私有规则见 `AGENTS.local.md`（如存在，不入库）；不要提交。
