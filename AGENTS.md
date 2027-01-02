@@ -33,6 +33,7 @@ Windows 桌面编码 Agent，单 exe 分发，基于 Go + Wails v2 + WebView2。
 | 何时 | 读什么 |
 |---|---|
 | 写/改 Go、注释、分层、缓存相关 | [code.md](.agents/rules/code.md) |
+| 写/改文档、整理 docs 目录 | [docs.md](.agents/rules/docs.md) |
 | 分支、worktree、提交、PR、合并 | [workflow.md](.agents/rules/workflow.md) |
 | 提交前本地预检 | [precheck.md](.agents/rules/precheck.md) |
 | 证明功能正确、修 bug、GUI 验证 | [testing.md](.agents/rules/testing.md) |

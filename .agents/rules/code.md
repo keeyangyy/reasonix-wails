@@ -32,6 +32,14 @@
 
 用 `go test ./path/to/target/` 在 push 前检测；`[setup failed]` 表示存在环。
 
+## 通用工程纪律
+
+- **改动前先评估**（Assess before editing）：列出调用方、共享状态的使用者、相邻功能、重载/恢复/重启路径、错误与边界状态、桌面等价物和 wire mirrors。
+- 一个修复如果破坏了相邻行为就是失败的修复；改动要测试相邻行为（UI 改动增加或扩展相邻交互测试，并跑完受影响的整套）。
+- 先写测试；测试在未改动时必须失败。
+- **在归属层修复**（Fix at the owning layer）：使用现有的统一模式，不在症状处加特判 flag、重复路径或 workaround；设计重复或错误时做最小的统一改动（一条路径替代两条，删除死代码），使用当前语言/框架的惯用写法。
+- **PR 证据**：按 PR 模板填 `Cause`、`Blast radius`、`Neighbouring behaviours tested`、`Why this layer`。
+
 ## 记忆与规则
 
 - 规则层级：仓库根 `AGENTS.md`；`*.local.md` 个人变体；祖先目录同名文件；用户级 `AGENTS.md`。同目录所有支持的文件都会加载，`AGENTS.md` 不是 fallback。
