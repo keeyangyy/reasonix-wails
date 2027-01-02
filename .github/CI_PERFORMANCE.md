@@ -9,8 +9,9 @@ classifier selects only the applicable documentation, workflow, Go, SDK and
 desktop checks; main pushes run a complete code baseline, but skip the memory lane.
 `ci-full.yml` runs the nightly
 and manually triggered complete sweep. The `gate` requires selected lanes to
-succeed and unselected lanes to be skipped. Branch protection requires both
-`gate` and `CodeRabbit`.
+succeed and unselected lanes to be skipped. The ruleset requires only `gate` as
+the status check; approvals are advisory and all review threads must be resolved
+before merging.
 
 The work itself lives in reusable workflows — `check-changes`,
 `check-docs-rules`, `check-lint`, `check-go`, `check-desktop`, `check-codeql`,

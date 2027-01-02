@@ -7,8 +7,7 @@
 `ci.yml` 是所有 PR 和 push 到 main 的唯一常规入口。分类器按改动选择
 文档、Workflow、Go、SDK、Desktop 检查；push main 执行完整代码基线，但不执行 memory 筛查。
 `ci-full.yml` 负责手动和每晚全量回归。 `gate` 要求分类选中的 lane 为
-`success`，未选中的 lane 为 `skipped`；Ruleset 同时要求
-`gate` 和 `CodeRabbit`。
+`success`，未选中的 lane 为 `skipped`；Ruleset 只要求 `gate` 作为状态检查，不要求 approval；全部 review 线程必须 resolve 才能合并。
 
 实际工作放在可复用工作流里：`check-changes`、`check-docs-rules`、
 `check-lint`、`check-go`、`check-desktop`、`check-codeql`、`check-memory`。
