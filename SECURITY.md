@@ -1,132 +1,42 @@
 # Security Policy
 
-## Supported Versions
+## Supported versions
 
-Reasonix Wails security fixes are prioritized for the current 0.1.x release line.
+Security fixes target the current Reasonix Wails `main` line and its latest 0.1.x releases. Upstream 1.x and 2.x releases, forks, and modified builds are not covered unless the issue is reproducible in this repository.
 
-| Version or branch | Security support |
-| --- | --- |
-| `main` / 0.1.x releases | Supported |
-| Upstream 1.x / 2.x, forks, or modified builds | Not covered unless the issue is reproducible in this repository |
+## Reporting a vulnerability
 
-If you are unsure whether a version is affected, report against the newest
-released 0.1.x version and include the exact version or commit you tested.
+Report security issues privately. Do not open a public issue with exploit details, secrets, crash dumps, or proof-of-concept payloads.
 
-## Reporting a Vulnerability
+1. Use GitHub private vulnerability reporting for this repository when available.
+2. Otherwise open a minimal public issue asking for a private maintainer contact path; do not include exploit details.
 
-Please report security issues privately. Do not open a public issue with exploit
-details, secrets, crash dumps, or proof-of-concept payloads.
+Include the affected version or commit, operating system, installation method, the surface involved, reproduction steps with dummy credentials, expected impact, and logs with secrets and personal data redacted.
 
-Preferred reporting path:
+Do not send real provider API keys, tokens, private workspace files, or third-party user data.
 
-1. Use GitHub private vulnerability reporting for this repository, if available.
-2. If private reporting is not available to you, open a minimal public issue
-   asking for a private maintainer contact path. Do not include exploit details
-   in that issue.
+## Security boundaries
 
-Please include:
+Reasonix Wails is a local coding agent; many features intentionally operate on the user's machine and workspace. A finding is security-relevant when it crosses a documented boundary or bypasses an explicit guard, such as:
 
-- Affected Reasonix Wails version, commit, operating system, and installation method.
-- The feature or surface involved, such as CLI, desktop app, ACP, bot gateway,
-  MCP plugin, built-in tool, updater, or configuration loading.
-- Clear reproduction steps using dummy credentials and non-sensitive files.
-- The expected impact, such as secret disclosure, arbitrary file access,
-  command execution, sandbox escape, authentication bypass, or supply-chain risk.
-- Any relevant logs with API keys, tokens, local paths, and personal data
-  redacted.
+- workspace confinement for file operations described as workspace-scoped;
+- permission checks for tool calls, shell commands, file writes, and approvals;
+- sandbox behavior for built-in shell execution where the platform supports it;
+- secret handling for provider keys, tokens, and credential stores;
+- desktop and bot session isolation, including configured bot allowlists;
+- updater, install, and release verification paths.
 
-Do not send real provider API keys, bot credentials, OAuth tokens, private
-workspace files, or third-party user data.
+Local inputs the user intentionally supplies are trusted unless another bug lets an untrusted actor control them: CLI arguments, project configuration, `@path` references, installed MCP servers and hooks, and configured provider base URLs.
 
-## Security Boundaries
+## Out of scope
 
-Reasonix Wails is a local coding agent. Many features intentionally operate on the
-user's local machine and workspace, including file reads, file writes, shell
-commands, MCP plugins, language servers, bot sessions, and model-provider
-requests. A finding is security-relevant when it crosses a supported boundary or
-bypasses an explicit guard.
+Reports normally out of scope unless they demonstrate a bypass of a boundary above:
 
-Supported boundaries include:
+- a local user intentionally asks Reasonix to read, edit, or send their own files to a configured provider;
+- a local user installs a malicious MCP server, hook, slash command, or plugin and grants it permission;
+- denial-of-service issues that only affect the local user's own session;
+- issues requiring administrator or root access before interacting with Reasonix.
 
-- Workspace confinement for file operations that are documented or implemented
-  as workspace-scoped.
-- Permission checks for tool calls, shell commands, file writes, and approvals.
-- Sandbox behavior for built-in shell execution where the platform supports it.
-- Secret handling for provider keys, bot credentials, OAuth tokens, plugin
-  headers, and credential-store fallback files.
-- Desktop and bot session isolation, including per-workspace session metadata
-  and configured bot allowlists.
-- Updater, install, and release verification paths.
+## Coordinated disclosure
 
-The following are normally treated as trusted local/operator-controlled inputs
-unless another bug lets an untrusted actor supply them:
-
-- CLI arguments and text typed directly by the local user.
-- Project configuration files intentionally loaded from the current workspace.
-- Explicit `@path` references supplied by the local user to attach local files.
-- MCP servers, language servers, hooks, and slash commands installed or enabled
-  by the local user.
-- Provider base URLs and model names configured by the local user.
-
-The following can be security issues when reachable by an untrusted actor or
-when they bypass the intended boundary:
-
-- Reading or writing files outside the configured workspace without explicit
-  local-user intent.
-- Following symlinks or path traversal to escape workspace confinement.
-- Running shell commands or external tools without the required permission gate.
-- Leaking credentials, environment variables, prompt history, local files, or bot
-  messages to logs, model providers, MCP servers, crash reports, or telemetry.
-- Allowing a website to drive the local HTTP server through CSRF, CORS, or
-  content-type bypasses.
-- Letting a bot user outside the configured allowlist submit prompts, approve
-  tools, or access a project workspace.
-- Trusting unverified update artifacts, plugin definitions, or downloaded
-  binaries.
-
-## `@` File References
-
-Reasonix Wails supports `@path` references so users can include local files and images
-in a prompt. This is intentional local functionality, but implementations must
-preserve these invariants:
-
-- In workspace-scoped sessions, relative and absolute paths must resolve under
-  the active workspace root before file content is read or attached.
-- Path traversal such as `..` must not escape the workspace root.
-- Symlinks must not be usable to bypass the intended workspace boundary.
-- Unscoped local CLI compatibility must not be exposed to remote, bot, or
-  browser-controlled inputs unless an equivalent workspace boundary is applied.
-- File content should be size-limited and binary content should not be dumped as
-  prompt text.
-
-Static analysis alerts about path expressions should be triaged against these
-rules: user-controlled path data is expected, but the access must either stay
-inside the configured workspace or be clearly limited to trusted local CLI use.
-
-## Out of Scope
-
-The following reports are usually out of scope unless they demonstrate a bypass
-of one of the boundaries above:
-
-- A local user intentionally asks Reasonix to read, edit, or send their own
-  files to a configured model provider.
-- A local user installs or enables a malicious MCP server, hook, slash command,
-  language server, or shell command and then grants it permission.
-- A configured model provider, proxy, or MCP server receives data the user
-  intentionally sent to it.
-- Denial-of-service issues that only affect the local user's own session and do
-  not corrupt files, leak secrets, or bypass permissions.
-- Issues requiring administrator/root access on the user's machine before
-  interacting with Reasonix.
-- Vulnerabilities in third-party services, models, proxies, or plugins that are
-  not caused by Reasonix behavior.
-
-## Coordinated Disclosure
-
-This is a community-maintained project. Maintainers will make a best-effort
-assessment, ask follow-up questions when needed, and coordinate fixes before
-public disclosure for confirmed vulnerabilities.
-
-Please give maintainers reasonable time to investigate and release a fix before
-publishing exploit details. If you plan to disclose on a timeline, include that
-timeline in your initial report.
+Maintainers will make a best-effort assessment, ask follow-up questions when needed, and coordinate fixes before public disclosure for confirmed vulnerabilities. Give reasonable time to investigate and release a fix before publishing exploit details.
