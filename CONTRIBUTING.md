@@ -1,204 +1,42 @@
 # Contributing to Reasonix Wails
 
-Thank you for your interest in Reasonix Wails, an independent Windows desktop
-build derived from the Reasonix 1.x Wails implementation. It keeps the
-Go + Wails + WebView2 stack and does not adopt Electron.
+Reasonix Wails is an independent Windows desktop build on the Go + Wails + WebView2 stack, derived from the Reasonix 1.x Wails implementation. The upstream project is archived; changes go to this repository.
 
-This guide covers the local development workflow for this repository. The
-upstream project is archived, so changes should go to this repository rather
-than upstream.
+- Repository rules and the rules index: [AGENTS.md](AGENTS.md) and `.agents/rules/`.
+- Documentation entry: [docs/README.md](docs/README.md).
+- Pull request template: [.github/pull_request_template.md](.github/pull_request_template.md).
 
 ## Prerequisites
 
-- **Go 1.26+** — the project targets the latest stable Go release
-- **Git** — for version control
-- **Node.js** (optional) — only if you work on the desktop app (`desktop/`)
-- **Wails CLI** (desktop only) — run `make wails-install` so the CLI matches
-  `desktop/go.mod`
+- **Go 1.26+**
+- **Node.js 24+ and pnpm 10** — only for the desktop frontend (`desktop/frontend`)
+- **Wails v2 CLI** — run `make wails-install` so the CLI matches `.wails-version`
 
 ## Getting started
 
 ```bash
 git clone https://github.com/keeyangyy/reasonix-wails.git
-cd DeepSeek-Reasonix
-go build ./cmd/reasonix    # builds the CLI binary
-go test ./...              # runs the full test suite
+cd reasonix-wails
+make build          # go build ./...
+make test           # go test ./...
 ```
-
-## Project structure
-
-| Directory | Purpose |
-|-----------|---------|
-| `cmd/reasonix` | CLI entry point |
-| `internal/agent` | Agent loop, session, coordinator |
-| `internal/cli` | TUI, subcommands, setup wizard |
-| `internal/control` | Transport-agnostic controller |
-| `internal/config` | TOML configuration loading |
-| `internal/tool/builtin` | Built-in tools (bash, read_file, …) |
-| `internal/provider` | Model-backend abstraction |
-| `internal/provider/openai` | OpenAI-compatible provider |
-| `internal/plugin` | MCP client (stdio + HTTP) |
-| `internal/event` | Typed event stream |
-| `internal/hook` | Shell hooks (PreToolUse, …) |
-| `internal/memory` | AGENTS.md hierarchy + auto-memory |
-| `internal/skill` | Skill discovery from Markdown |
-| `internal/sandbox` | OS-level sandboxing |
-| `internal/checkpoint` | Snapshot-based rewind |
-| `desktop/` | Wails-based desktop app (separate Go module) |
-| `docs/` | Engineering spec, migration guide |
-
-### Dependency direction
-
-```
-cli → {agent, plugin, config} → {tool, provider}
-```
-
-Built-in subpackages import their parent to self-register via `init()`.
-Parents never import children.
 
 ## Development workflow
 
-### Building
+1. Read [AGENTS.md](AGENTS.md), then the rules listed in its rules index.
+2. Create a topic branch from `main`; see `.agents/rules/workflow.md`.
+3. Run the focused precheck for the changed surface; see `.agents/rules/precheck.md` and `.agents/rules/testing.md`.
+4. Open a draft pull request and fill in the PR template.
+5. Merge once `gate` passes and all review threads are resolved; see `.agents/rules/workflow.md`.
 
-```bash
-make build          # go build ./...
-make test           # go test ./...
-make vet            # go vet ./...
-make fmt            # gofmt -w .
-make hooks          # install git hooks (pre-push: go vet)
-make cross          # cross-compile for all 6 targets
-```
+## Commit messages
 
-### Isolated development environment
-
-A source-built binary shares no on-disk state with a stable release when launched
-with `REASONIX_HOME` set. This gives each build its own self-contained directory
-tree — config, credentials, sessions, cache, skills, commands, hooks, and
-desktop tab state — so the two builds never interfere:
-
-**CLI**
-
-```bash
-REASONIX_HOME=/tmp/reasonix-dev go run ./cmd/reasonix
-# or after building:
-#   REASONIX_HOME=/tmp/reasonix-dev ./bin/reasonix
-```
-
-**Desktop**
-
-```bash
-cd desktop && wails build
-REASONIX_HOME=/tmp/reasonix-dev-isolated build/bin/reasonix-desktop
-```
-
-On Windows, use `$env:REASONIX_HOME` in PowerShell or `set REASONIX_HOME=` in
-Command Prompt; the binary extension is `.exe`.
-
-The directory is empty on first launch; the app behaves exactly like a fresh
-install. Every subsequent write — config saves, credential storage, session
-logs — stays under `REASONIX_HOME`. Legacy migration, OS-home convention
-directory scanning, and all other fallback paths are skipped so no production
-data leaks in or out.
-
-> This build and the official release use `%APPDATA%\reasonix` and the same
-> single-instance lock by default. Use `REASONIX_HOME` when you need both.
-
-### Cache-first review gate
-
-Reasonix treats high prompt-cache hit rate as product behavior. Changes that
-touch provider-visible system prompt construction, memory prefix, output styles,
-skill index behavior, default tool surfaces, tool schemas, provider request
-serialization, compaction, or MCP/tool registration need explicit cache review.
-
-For these changes:
-
-- Keep system prompt changes low-frequency and require explicit review.
-- Fill the PR body `Cache-impact:` line with `none`, `low`, `medium`, or `high`
-  plus the reason.
-- Fill the PR body `Cache-guard:` line with the focused guard test/command added
-  or run, or explain why an existing guard covers the change.
-- Fill `System-prompt-review:` when system prompt, memory prefix, output style,
-  or skill index behavior changes.
-- Prefer focused guard tests near the changed surface; `scripts/cache-guard.sh`
-  remains the broader release-level cache-hit check.
-
-CI enforces this metadata for cache-sensitive paths so prompt/tool prefix churn
-is called out before review.
-
-### Running tests
-
-```bash
-go test ./...                           # all tests
-go test ./internal/agent/ -v            # verbose, one package
-go test ./internal/tool/builtin/ -run TestGrep  # one test
-```
-
-Desktop transcript scroll changes follow the discipline in
-`.agents/rules/desktop.md` (single scroll writer, deterministic race tests via
-`pnpm test:transcript` in `desktop/frontend/`).
-
-### Code style
-
-- `gofmt` is enforced by CI — format before committing
-- Follow existing patterns: wrap errors with `fmt.Errorf("...: %w", err)`
-- Library code never calls `os.Exit` or prints to stdout/stderr
-- Only `cli/` and `main/` decide exit codes and user-facing messages
-- Exported identifiers must have doc comments
-
-### Commit messages
-
-Follow [Conventional Commits](https://www.conventionalcommits.org/):
-
-```
-feat(glob): add ** recursive pattern support
-fix: replace silent error discards with structured logging
-test(event): add comprehensive unit tests for event package
-docs: add CONTRIBUTING.md
-ci: add golangci-lint and govulncheck
-```
-
-## Adding a new built-in tool
-
-1. Create `internal/tool/builtin/mytool.go`
-2. Implement the `tool.Tool` interface: `Name()`, `Description()`, `Schema()`, `ReadOnly()`, `Execute()`
-3. Register via `func init() { tool.RegisterBuiltin(myTool{}) }`
-4. Add tests in `internal/tool/builtin/builtin_test.go` or a separate `mytool_test.go`
-5. The tool is automatically available — `main` blank-imports `builtin`
-
-## Adding a new model provider
-
-(For MCP tool servers see `internal/plugin` instead — that's a different layer.)
-
-1. Create `internal/provider/myprovider/`
-2. Implement `provider.Provider`: `Name()`, `Stream()`
-3. Register via `func init() { provider.Register("mykind", New) }`
-4. The provider is available from config with `kind = "mykind"`
-
-## Adding i18n strings
-
-1. Add the field to `internal/i18n/i18n.go` (`Messages` struct)
-2. Add the value in `internal/i18n/messages_en.go` and `messages_zh.go`
-3. The `TestCatalogsComplete` test will fail if you miss a locale
-
-## Submitting changes
-
-1. Create a feature branch from `main`
-2. Make your changes with tests
-3. Ensure `go test ./...` passes
-4. Ensure `gofmt -l .` shows no changes
-5. Submit a pull request to `main`
-
-The upstream project is archived and no longer accepts PRs; keep changes focused on this repository.
+Use [Conventional Commits](https://www.conventionalcommits.org/) with a Chinese description, for example `fix(desktop): 修正窗口标题栏图标`.
 
 ## Reporting issues
 
-Open an issue on this repository with:
-- Steps to reproduce
-- Expected vs actual behavior
-- Go version and OS
-- Relevant logs or error messages
+Open an issue with reproduction steps, expected and actual behavior, the version or commit, operating system, and relevant logs with secrets and personal data removed.
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the
-same license as the project. Upstream copyright notices are retained.
+By contributing you agree that your contributions are licensed under the MIT license. Original copyright notices are retained.
