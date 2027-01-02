@@ -1,9 +1,10 @@
-# 分析索引（analysis）
+# 研究索引（research）
 
-技术分析、方案评估、排查报告。一次性记录；结论仍有效的保留，过期或被取代的移入 `../archive/`。
+技术调研、方案探索、技术分析、故障根因、性能评估与排查报告。一次性记录；结论仍有效的保留，过期或被取代的移入 `../archive/`。
 
 | 日期 | 主题 | 文档 |
 |---|---|---|
+| 2026-08 | Content-Driven Context Maintenance（Cache-Aware Checkpoint）：canonical transcript 是事实源，唯一自动触发 `compact_ratio` | [cache-aware-compaction-design.md](cache-aware-compaction-design.md) |
 | 2026-10 | 会话数据与锁文件：多版本共用数据根时的归属判断与锁清理 | [会话数据与锁文件.md](会话数据与锁文件.md) |
 | 2026-10 | 读证据链：文件观察与写入校验，不移植 readcoord | [读证据链.md](读证据链.md) |
 | 2026-10 | 单 exe 分发与更新：产物、更新源、签名、镜像、beta tag | [单exe分发与更新.md](单exe分发与更新.md) |

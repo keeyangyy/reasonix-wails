@@ -48,7 +48,7 @@ const expected = (overrides = {}) => ({
 test("Chinese, whitespace and quotes in Markdown paths stay documentation", t => {
   const f = fixture(t);
   assert.deepEqual(f.classify({ files: [
-    ["docs/analysis/技术风险与回归点.md", "ok"],
+    ["docs/research/技术风险与回归点.md", "ok"],
     ["docs/design/has space.md", "ok"],
     ['docs/design/quote"here.md', "ok"],
     ["docs/design/with\nnewline.md", "ok"],
@@ -65,7 +65,7 @@ test("PR metadata validators schedule workflow checks without source builds", t 
 test("workflow YAML plus Chinese docs schedules only workflow checks", t => {
   const f = fixture(t);
   assert.deepEqual(f.classify({ files: [
-    ["docs/analysis/工程协作经验.md", "ok"],
+    ["docs/research/工程协作经验.md", "ok"],
     [".github/workflows/ci.yml", "name: CI"],
   ] }), expected({ workflow: "true" }));
 });
