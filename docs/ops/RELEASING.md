@@ -1,97 +1,125 @@
 # Releasing Reasonix Wails
 
-This project ships one user-facing release line: Windows x64 desktop, distributed
-from `keeyangyy/reasonix-wails`. There is no npm package, no Homebrew tap, no
-CLI multi-platform matrix and no R2/CDN mirror.
+This project ships one user-facing release line: Windows x64 desktop,
+distributed from `keeyangyy/reasonix-wails`. There is no npm package, no
+Homebrew tap, no CLI multi-platform matrix and no R2/CDN mirror.
 
-## What a release contains
+## 1. Owner
+
+| Role | Person | Responsibility |
+| --- | --- | --- |
+| Release owner | @keeyangyy | Decides the version, writes the notes, dispatches the release, verifies, recovers. |
+
+## 2. Preconditions
+
+| ID | Check | Command |
+| --- | --- | --- |
+| P1 | All code PRs are merged and the target commit is the fetched `origin/main` head. | `git fetch origin main && git rev-parse origin/main` |
+| P2 | The full CI on that commit is green; a flaky job is rerun, not ignored. | `gh run list --branch main --commit <sha> --json name,conclusion` |
+| P3 | The release commit changes only `CHANGELOG.md` and `release-notes/releases.json`. | `git diff --name-only <prev> <sha>` |
+| P4 | The version has three numeric segments (`X.Y.Z`, optional `-beta.N`). | — |
+| P5 | `MINISIGN_PRIVATE_KEY` and `MINISIGN_PASSWORD` secrets exist and `wails-latest` points at this line. | `gh secret list`, `gh release view wails-latest` |
+
+## 3. Steps
+
+1. From `main`, open `release/vX.Y.Z`; edit only `CHANGELOG.md` and
+   `release-notes/releases.json`; open a PR (it runs the docs lane) and merge
+   after `gate` is green.
+2. After merge, the main push runs the full CI; wait until P2 holds on that
+   commit. That commit is the tag target.
+3. Actions → **Release (manual)**; enter `X.Y.Z` (no leading `v`) and the
+   release notes. The workflow runs the memory job, verifies the commit is
+   documentation-only and waits for that commit's CI; on green it creates the
+   annotated tag `vX.Y.Z`, creates a **draft** GitHub Release, and dispatches
+   **Build release Windows**.
+4. **Build release Windows** builds the desktop app, installer and CLI, signs
+   the updater and manifest with Minisign, uploads assets, writes `latest.json`
+   and refreshes the `wails-latest` anchor catalog, then publishes the release
+   only once all assets are present.
+5. Pushing a tag directly (`git push origin vX.Y.Z`) also triggers
+   `build-release-windows.yml` but skips the "CI must be green first" gate.
+   Do not use it except deliberately republishing an existing tag.
+
+## 4. Verification
+
+| ID | Expected | Command |
+| --- | --- | --- |
+| V1 | The tag points at the target commit and the Release is not draft. | `gh release view <tag> -R keeyangyy/reasonix-wails --json isDraft,targetCommitish,name` |
+| V2 | Assets are complete: `Reasonix-windows-amd64-portable.exe`, its `.minisig`, `Reasonix-windows-amd64-installer.exe`, `reasonix-cli-windows-amd64.exe`, `latest.json`. | `gh release view <tag> -R keeyangyy/reasonix-wails --json assets --jq '.assets[].name'` |
+| V3 | `wails-latest` has updated `latest.json` / `versions.json` with the new version. | `gh release download wails-latest -p latest.json -O -` |
+| V4 | The remote body matches the local notes. | `gh release view <tag> --json body` |
+
+A successful asset download alone does not prove the in-app update is published.
+
+## 5. Recovery
+
+| Symptom | Cause | Action |
+| --- | --- | --- |
+| Build failed after a draft was created. | Workflow or runner fault. | Re-dispatch `build-release-windows.yml` with the tag; a draft may be rebuilt/replaced. |
+| The version Release is already public. | It was built and published. | Do not replace assets or move the tag; release the next patch version. |
+| The version Release is public but `wails-latest` was not updated. | Anchor step failed after publication. | Dispatch `build-release-windows.yml` with `tag` and `anchor_only=true`; it reuses the published `latest.json` and updates only the mutable anchor/catalog. |
+| The tag points at the wrong commit. | Tagging error. | Before publication: delete and recreate the tag; after publication: never move it, release the next patch. |
+| A release exists without all assets or before completion. | Partial publish. | Do not treat it as released; finish the build or compute the draft path per workflow. |
+
+## 6. Release note format
+
+Notes are required. Skeleton:
+
+```text
+<1~3 sentences to users>
+
+## 新增
+## 变更
+## 修复
+## 其他（可选）
+## 注意（可选）
+
+---
+
+## 变更总览（<previous tag> → <this tag>）
+```
+
+The section order is fixed; omit empty sections. The overview is chronological,
+strips hashes, and filters `chore(release)` and merge lines. Compare the remote
+body with local notes after publishing.
+
+## 7. Signing
+
+The updater executable and update manifest are signed with Minisign. The
+workflow reads `MINISIGN_PRIVATE_KEY` and `MINISIGN_PASSWORD` from repository
+secrets and runs `desktop/cmd/sign`; no local `minisign` CLI is needed. Clients
+verify against the public key baked into the desktop binary and the repository
+anchor; a release signed with another key will be rejected.
+
+Authenticode signing is **not** configured; Windows SmartScreen warns on first
+run until an OV/EV certificate is added.
+
+## 8. Reference
+
+### Release contents
 
 | Asset | Notes |
 | --- | --- |
-| `Reasonix-windows-amd64-portable.exe` | Portable, self-updating build — the artifact clients download |
+| `Reasonix-windows-amd64-portable.exe` | Portable, self-updating build |
 | `Reasonix-windows-amd64-portable.exe.minisig` | Minisign signature for the updater artifact |
-| `Reasonix-windows-amd64-installer.exe` | NSIS installer: first install, shortcuts and uninstall entry |
-| `reasonix-cli-windows-amd64.exe` | Standalone CLI, same version stamp |
-| `latest.json` | Update manifest for this exact tag |
+| `Reasonix-windows-amd64-installer.exe` | NSIS installer |
+| `reasonix-cli-windows-amd64.exe` | Standalone CLI |
+| `latest.json` | Update manifest for this tag |
 
-Every release also writes `latest.json` and `versions.json` onto the fixed
-`wails-latest` anchor release, which is what installed clients poll.
+Every release also writes `latest.json` and `versions.json` to the fixed
+`wails-latest` anchor release; that anchor is never a GitHub Latest Release.
+The update panel lists the five most recent versions plus up to three stable
+ones; prerelease tags use the `beta` channel, stable tags use `stable`.
 
-## Tag convention
+### Tag convention
 
 `vMAJOR.MINOR.PATCH` for a stable release, `vMAJOR.MINOR.PATCH-beta.N` for a
-pre-release. The numbers belong to this line; they have nothing to do with the
-archived upstream 1.x series.
+pre-release. Exactly three numeric segments are required: the NSIS installer
+derives `VIProductVersion` from `${version}.0`, so a four-segment tag such as
+`v0.1.0.1` fails the build. A `-beta.N` suffix is stripped before NSIS
+(`desktop-build.sh`), so `v0.1.0-beta.1` builds as `0.1.0`.
 
-Exactly three numeric segments are required: the NSIS installer derives
-`VIProductVersion` from `${version}.0`, so a four-segment tag such as
-`v0.1.0.1` would become an invalid five-segment version and fail the build. A
-`-beta.N` suffix is stripped before it reaches NSIS, so `v0.1.0-beta.1` builds
-as `0.1.0`.
+### Workflows
 
-## Recommended flow
-
-1. Merge everything to `main` and let the **CI** workflow run on that exact
-   commit.
-2. Actions → **Release (manual)**, enter `X.Y.Z` (no leading `v`).
-3. The workflow waits for the CI run on `HEAD` to finish. A red run is retried
-   once; if it is still red the release aborts and **no tag is created**.
-4. On green it creates the annotated tag `vX.Y.Z`, creates the GitHub Release
-   as a **draft**, then dispatches **Release Windows**.
-5. **Release Windows** builds the desktop app, installer and CLI, uploads the
-   assets, publishes the release, signs the updater executable, writes `latest.json`,
-   and refreshes the `wails-latest` anchor catalog.
-6. The release is never public without its assets: the draft is flipped only
-   after the upload step.
-
-Pushing a tag directly also works — `release-windows.yml` listens to
-`v[0-9]*` — but it skips the "CI must be green first" gate. Use the manual flow
-unless you are deliberately re-publishing an existing tag.
-
-## Manual publish / recovery
-
-To rebuild or re-upload assets for a tag that already exists:
-
-```sh
-gh workflow run release-windows.yml -f tag=v0.1.0
-```
-
-The verify job refuses any tag whose shape is not `vX.Y.Z(-beta.N)?`, and any
-tag that is not an ancestor of `origin/main`. Assets are uploaded with
-`--clobber`, so re-running is safe and idempotent; it does not move or delete
-the tag.
-
-For a release whose build failed after the draft was created, re-dispatch and
-let the same job finish the upload and publish steps.
-
-## Signing
-
-The updater executable and the update manifest are signed with Minisign. The workflow
-reads `MINISIGN_PRIVATE_KEY` and `MINISIGN_PASSWORD` from repository secrets
-and runs `desktop/cmd/sign`; no local `minisign` CLI is needed.
-
-Clients verify against the public key baked into the desktop binary and the
-repository's own anchor, so a release signed with any other key will be
-rejected by installed clients rather than silently accepted.
-
-Authenticode signing is **not** configured. Windows SmartScreen will warn on
-first run until an OV/EV certificate is added.
-
-## Version catalog and the update panel
-
-`wails-latest` holds `latest.json` (always the newest published release) and
-`versions.json` (the full catalog the update panel lists from). Both are
-overwritten by every release; the per-tag release keeps its own immutable
-`latest.json` because catalog entries point at `<tag>/latest.json`.
-
-The panel shows the five most recent versions plus up to three most recent
-stable ones. A pre-release tag is recorded with the `beta` channel, a stable
-tag with `stable`.
-
-## Before a public release
-
-- Configure `MINISIGN_PRIVATE_KEY` and `MINISIGN_PASSWORD` repository secrets.
-- Confirm `wails-latest` exists and points at this line, not the archived upstream
-  1.38.x line.
-- Verify the `CI` workflow has actually run on `main` (it is the only gate the
-  manual flow trusts).
+`release.yml` (`Release`) creates the tag and draft; `build-release-windows.yml`
+(`Build release Windows`) builds, signs, uploads and updates the anchor.

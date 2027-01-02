@@ -1,8 +1,17 @@
 # 发布
 
-发版只能由用户明确发起。开发、提交、合并、CI 绿都不构成发版理由。
-
 详细手册：[docs/ops/RELEASING.md](../../docs/ops/RELEASING.md)；本文件只写执行要点和门禁。
+
+## 原则
+
+- 发版只能由用户明确发起；不擅自打 tag、发布 Release 或 dispatch 发版 workflow。
+- 只发 Windows 桌面端（仅 amd64）。
+- 发版前：目标 commit 是 `origin/main` 最新且该 commit 全量 CI 通过（flaky 重跑，不忽略）；发版提交只含发布材料。
+- 先 draft 后公开：Release 先以 draft 创建，产物与签名齐全、验证通过后才公开。
+- 已公开版本不替换资产、不移动 tag；tag 指错且已公开只能发下一 patch；draft 阶段失败按手册重跑修复。
+- `wails-latest` 是可变更新锚点，永不作为 GitHub Latest Release。
+- 签名失败默认阻断发布。
+- 发完核对：产物齐全 + `wails-latest` 更新（只看附件下载不够）。
 
 ## 版本
 
@@ -67,3 +76,10 @@ notes 必写，骨架：
 - tag 指向目标提交；Release 非 draft；产物齐全；`wails-latest` 已含新版本。
 - `gh release view <tag> -R keeyangyy/reasonix-wails --json isDraft,name,assets`。
 - 只有下载附件成功，不能证明应用内更新已发布。
+
+## 恢复
+
+- draft 阶段失败：重派 `build-release-windows.yml`（同 tag 可重建/替换 draft 资产）。
+- 已公开版本：不替换资产、不移动 tag；tag 指错且已公开只能发下一 patch。
+- 已公开但 `wails-latest` 锚点未更新：dispatch `build-release-windows.yml`，传 `tag` 和 `anchor_only=true`。
+- 完整恢复步骤见 [docs/ops/RELEASING.md](../../docs/ops/RELEASING.md)。
